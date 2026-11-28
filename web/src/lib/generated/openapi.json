@@ -37293,13 +37293,22 @@
             "enum": [
               "stop",
               "steer",
-              "pause"
+              "pause",
+              "resume"
             ],
             "title": "Action",
             "type": "string"
           },
+          "frozen_commands": {
+            "title": "Frozen Commands",
+            "type": "integer"
+          },
           "queued": {
             "title": "Queued",
+            "type": "integer"
+          },
+          "thawed_commands": {
+            "title": "Thawed Commands",
             "type": "integer"
           }
         },

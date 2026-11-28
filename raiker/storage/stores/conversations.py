@@ -1679,6 +1679,14 @@ class ConversationStore:
         )
         return now
 
+    def clear_turn_pause(self: SQLiteStore, session_id: str, principal_id: str) -> None:
+        """Withdraw a pause the turn has not reached yet (RU-14). A Stop stays."""
+        self._execute(
+            "UPDATE turn_controls SET stop_requested = 0, stop_reason = NULL, updated_at = ? "
+            "WHERE session_id = ? AND principal_id = ? AND stop_reason = ?",
+            (utc_now(), session_id, principal_id, TURN_PAUSE_REASON),
+        )
+
     def list_paused_turns(
         self: SQLiteStore, principal_id: str, session_id: str | None = None
     ) -> list[dict[str, Any]]:

@@ -53,6 +53,8 @@ export class RunningTurn {
   stopping = $state(false);
   /** RU-14 — a pause was accepted; the turn parks at its next safe boundary. */
   pausing = $state(false);
+  /** RU-14 — the pause froze a running command; Resume lets it continue. */
+  frozen = $state(false);
   busy = $state(false);
   error = $state<string | null>(null);
   followUps = $state<FollowUp[]>([]);
@@ -68,6 +70,7 @@ export class RunningTurn {
     this.followUps = [];
     this.stopping = false;
     this.pausing = false;
+    this.frozen = false;
     this.error = null;
     this.startedAt = now;
   }
@@ -80,6 +83,7 @@ export class RunningTurn {
     this.startedAt = null;
     this.stopping = false;
     this.pausing = false;
+    this.frozen = false;
   }
 
   /** Mark follow-ups read, oldest first, as far as the stream says. */
@@ -125,14 +129,38 @@ export class RunningTurn {
     this.busy = true;
     this.error = null;
     try {
-      await api.interrupt({
+      const answer = await api.interrupt({
         session_id: this.sessionId as string,
         action_type: "pause",
         reason: "user paused this turn (composer)",
       });
       this.pausing = true;
+      this.frozen = (answer.turn_control?.frozen_commands ?? 0) > 0;
     } catch (e) {
       this.error = failure("Pause was not sent", "The turn is still running.", "Try Pause again, or Stop safely.", e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * RU-14 — continue a turn whose running command Pause froze. The command
+   * goes on from where it stopped and the pending pause is withdrawn.
+   */
+  async resume(): Promise<void> {
+    if (!this.ready || this.busy || !this.frozen) return;
+    this.busy = true;
+    this.error = null;
+    try {
+      await api.interrupt({
+        session_id: this.sessionId as string,
+        action_type: "resume",
+        reason: "user resumed this turn (composer)",
+      });
+      this.frozen = false;
+      this.pausing = false;
+    } catch (e) {
+      this.error = failure("Resume was not sent", "The command is still paused.", "Try Resume again, or Stop safely.", e);
     } finally {
       this.busy = false;
     }

@@ -213,6 +213,24 @@ describe("RunSendButton", () => {
     expect(body.all).toBeUndefined();
   });
 
+  it("offers Resume when Pause froze the running command, and resumes it (RU-14)", async () => {
+    const fetchMock = stubFetch({
+      "POST /api/interrupts": {
+        applied: [],
+        safe_boundary: true,
+        turn_control: { action: "pause", queued: 0, frozen_commands: 1 },
+      },
+    });
+    render(RunSendButton, { streaming: true, hasText: false, control: turnFor("sess_1"), pausable: true });
+    await fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(fetchMock.mock.calls).toHaveLength(2));
+    expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toMatchObject({
+      session_id: "sess_1",
+      action_type: "resume",
+    });
+  });
+
   it("cannot stop before the conversation has an id", () => {
     render(RunSendButton, { streaming: true, hasText: false, control: turnFor(null) });
     expect(screen.getByRole("button", { name: "Stop safely" })).toBeDisabled();

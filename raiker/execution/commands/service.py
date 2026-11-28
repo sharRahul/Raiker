@@ -578,7 +578,7 @@ class CommandService:
         with self._lock:
             handle = self._active.get(run.run_id)
         if handle is not None:
-            handle.wait(float(kwargs.get("timeout_seconds", 30.0)) + 5.0)
+            self._wait_counting_only_running(handle, float(kwargs.get("timeout_seconds", 30.0)) + 5.0)
         owner = str(kwargs["owner_principal_id"])
         current = self.store.load(owner, run.run_id)
         if current is None:
@@ -596,6 +596,48 @@ class CommandService:
             "state": current.state.value,
             "receipt_digest": receipt.digest if receipt else None,
         }
+
+    @staticmethod
+    def _wait_counting_only_running(handle: Any, budget: float) -> None:
+        """Wait for a foreground run; time it spends frozen by Pause is not spent.
+
+        The frozen limit (RU-14) bounds a pause, so this cannot wait forever.
+        """
+        slice_seconds = 0.5
+        while budget > 0:
+            try:
+                handle.wait(slice_seconds)
+                return
+            except TimeoutError:
+                if not bool(getattr(handle, "paused", False)):
+                    budget -= slice_seconds
+
+    def _session_handles(self, session_id: str) -> list[Any]:
+        with self._lock:
+            handles = list(self._active.values())
+        return [
+            handle
+            for handle in handles
+            if getattr(getattr(handle, "request", None), "session_id", None) == session_id
+            and callable(getattr(handle, "pause", None))
+        ]
+
+    def freeze_session(self, session_id: str) -> int:
+        """RU-14 — freeze every command running for this conversation's turn.
+
+        Returns how many are frozen now. A command whose tree cannot be frozen
+        (a backend without the control, or a sandbox process this account may
+        not suspend) keeps running and is not counted.
+        """
+        frozen = 0
+        for handle in self._session_handles(session_id):
+            if handle.paused or handle.pause():
+                frozen += 1
+        return frozen
+
+    def thaw_session(self, session_id: str) -> int:
+        """Let every command frozen for this conversation continue."""
+        return sum(1 for handle in self._session_handles(session_id) if handle.resume())
 
     def _contain_start_failure(
         self, request: CommandRequest, reason: str, backend_name: str

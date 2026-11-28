@@ -38,7 +38,21 @@
 </script>
 
 {#if mode === "stop"}
-  {#if pausable}
+  {#if pausable && control.frozen}
+  <!-- RU-14 — Pause froze the command this turn was running; Resume lets the
+       same processes continue. -->
+  <button
+    type="button"
+    class="btn btn-ghost send run-pause"
+    data-mode="resume"
+    onclick={() => void control.resume()}
+    disabled={!control.ready || control.busy || control.stopping}
+    title="The running command is paused; Resume continues it from where it stopped"
+  >
+    <Icon name="play" size="sm" />
+    <span class="send-label">Resume</span>
+  </button>
+  {:else if pausable}
   <!-- RU-14 — Pause parks the turn at its next safe boundary; Resume on the
        turn continues it. Quieter than Stop: it ends nothing. -->
   <button

@@ -820,7 +820,16 @@ async def interrupts(
         elif body.action_type == "pause":
             # RU-14 — park the turn at its next safe boundary; Resume continues it.
             store.request_turn_pause(body.session_id, principal.principal_id)
-            turn_control = {"action": "pause", "queued": 0}
+            # A turn inside a running command reaches no boundary until the
+            # command returns, so the command itself is frozen now.
+            frozen = _commands(request).freeze_session(body.session_id)
+            turn_control = {"action": "pause", "queued": 0, "frozen_commands": frozen}
+        elif body.action_type == "resume":
+            # RU-14 — the owner resumed before the turn parked: the frozen
+            # command continues and the pending pause is withdrawn.
+            thawed = _commands(request).thaw_session(body.session_id)
+            store.clear_turn_pause(body.session_id, principal.principal_id)
+            turn_control = {"action": "resume", "queued": 0, "frozen_commands": 0, "thawed_commands": thawed}
         if turn_control is not None:
             writer.append(
                 make_event(
@@ -841,6 +850,13 @@ async def interrupts(
 
     answer: InterruptResult = {"applied": applied, "safe_boundary": True, "turn_control": turn_control}
     return serialize_dto(answer)
+
+
+def _commands(request: Request) -> Any:
+    from raiker.execution.commands.service import CommandService
+
+    service = getattr(request.app.state, "command_service", None)
+    return service or CommandService.for_workspace(request.app.state.workspace_root)
 
 
 # ── Stop everything (GEP-02) ─────────────────────────────────────────────────

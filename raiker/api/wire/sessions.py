@@ -514,8 +514,12 @@ class TaskInterrupted(TypedDict):
 class TurnControl(TypedDict):
     """What an interrupt did to the turn streaming in the conversation."""
 
-    action: Literal["stop", "steer", "pause"]
+    action: Literal["stop", "steer", "pause", "resume"]
     queued: int
+    #: RU-14 — commands of this turn frozen by Pause (0 when none was running).
+    frozen_commands: NotRequired[int]
+    #: RU-14 — commands a Resume let continue.
+    thawed_commands: NotRequired[int]
 
 
 class InterruptResult(TypedDict):

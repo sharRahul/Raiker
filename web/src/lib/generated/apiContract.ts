@@ -7238,8 +7238,10 @@ export type TraySessionRequest = {
 
 /** What an interrupt did to the turn streaming in the conversation. */
 export type TurnControl = {
-  action: "stop" | "steer" | "pause";
+  action: "stop" | "steer" | "pause" | "resume";
   queued: number;
+  frozen_commands?: number;
+  thawed_commands?: number;
 };
 
 export type TurnDetailView = {

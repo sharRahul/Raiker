@@ -1,5 +1,23 @@
 # Fixed items
 
+## FIXED-1609 — Pause waited for a running command to finish
+
+**Severity: Medium. Area: Chat / Build / commands (RU-14). Status: Fixed 2026-11-28.**
+A turn inside `run_command` reaches no safe boundary until the command
+returns, so Pause during a ten-minute test run did nothing for ten minutes.
+Pause now also freezes the conversation's running commands through the shared
+command service (FIXED-1608) and answers `frozen_commands`; the button becomes
+**Resume**, a new `resume` interrupt thaws them and withdraws the pending pause.
+A foreground wait does not spend its timeout while frozen, and Stop thaws
+before it stops. A command the runtime cannot freeze (the native Windows
+sandbox account's runner, a background run under its supervisor) keeps running
+and is not counted, and the turn parks after it as before.
+Evidence: `tests/test_command_freeze.py` (service, foreground wait, and the
+`/api/interrupts` pause/resume round-trip) and
+`web/src/lib/components/TurnControl.test.ts` (*offers Resume when Pause froze
+the running command*). Not yet seen live: this VM had no model key and no
+command sandbox.
+
 ## FIXED-1608 — A running command could not be frozen, only stopped
 
 **Severity: Medium. Area: Commands (RU-14). Status: Fixed 2026-11-28.**
@@ -10,9 +28,8 @@ macOS: `SIGSTOP` to the command's own process group) and `resume()` lets the
 same processes continue. Time spent frozen does not count against the
 command's timeout, and a command frozen past the limit (default 30 minutes) is
 stopped with `stopped_reason == "frozen_too_long"`. A tree that cannot be
-fully frozen is thawed and reported as not paused. Turn Pause does not yet
-call this for a running command; see
-[TO_BE_FIXED](TO_BE_FIXED.md#open-ru-qualification--review-2026-11-28).
+fully frozen is thawed and reported as not paused. Turn Pause calls it since
+[FIXED-1609](#fixed-1609--pause-waited-for-a-running-command-to-finish).
 Evidence: `tests/test_command_freeze.py` — a parent and its child write no
 byte for a second while paused and both finish all forty ticks after Resume
 (live on Windows 11; Linux in CI).
@@ -2776,6 +2793,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1609](#fixed-1609--pause-waited-for-a-running-command-to-finish) | Medium | Chat / Build / commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1608](#fixed-1608--a-running-command-could-not-be-frozen-only-stopped) | Medium | Commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1607](#fixed-1607--raiker-doctor-checked-the-terminals-folder-not-raikers-data) | Low | Health / CLI (RU-08) | Fixed 2026-11-28 |
 | [FIXED-1606](#fixed-1606--the-tray-polled-a-spent-sign-in-secret-forever-after-first-run) | Medium | Host / native tray | Fixed 2026-11-28 |

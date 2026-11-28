@@ -59,7 +59,7 @@ def test_tray_stops_on_a_consumed_secret_instead_of_polling_forever(
     def post(*args: object, **kwargs: object) -> SimpleNamespace:
         nonlocal attempts
         attempts += 1
-        assert kwargs["timeout"] >= 10
+        assert isinstance(kwargs["timeout"], (int, float)) and kwargs["timeout"] >= 10
         return SimpleNamespace(is_success=False, status_code=401 if attempts > 2 else 409)
 
     monkeypatch.setattr(tray_module.httpx, "post", post)

@@ -67,8 +67,11 @@ def test_doctor_checks_the_apps_data_folder_by_default(
     # BUG-363 — not whichever folder the terminal happens to be in.
     seen: list[Path] = []
     monkeypatch.setattr("raiker.app.launcher.default_workspace", lambda: tmp_path / "data")
-    monkeypatch.setattr(
-        "raiker.app.system_check.system_readiness", lambda root: seen.append(root) or _report(True)
-    )
+
+    def readiness(root: Path) -> dict[str, Any]:
+        seen.append(root)
+        return _report(True)
+
+    monkeypatch.setattr("raiker.app.system_check.system_readiness", readiness)
     assert cli.main(["doctor"]) == 0
     assert seen == [(tmp_path / "data").resolve()]

@@ -2720,6 +2720,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 | ID | Severity | Area | Status |
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
+| [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1602](#fixed-1602--a-resumed-turn-showed-only-the-sources-found-before-the-pause) | Low | Chat (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1601](#fixed-1601--a-model-the-dialog-called-ready-still-could-not-be-sent-to) | Medium | Chat / Build / models | Fixed 2026-11-28 |
 | [FIXED-1600](#fixed-1600--chat-and-build-froze-after-a-conversation-loaded-into-them) | High | Chat / Build | Fixed 2026-11-28 |

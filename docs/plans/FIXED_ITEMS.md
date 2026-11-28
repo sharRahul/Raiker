@@ -1,5 +1,18 @@
 # Fixed items
 
+## FIXED-1605 — A Build turn's bare file path was read from the workspace root, not the project
+
+**Severity: Low. Area: Build / filesystem tools (was BUG-361). Status: Fixed 2026-11-28.**
+In a Build conversation filed under a managed project, `read_file` with
+`part1.txt` failed *not_found* and the model had to list the workspace to find
+the file under `.raiker/projects/pause-demo/`. A managed project's folder sits
+under the protected `.raiker/`, so the turn's task tree stays bound to the
+workspace root and a bare path resolved there. A relative path a project turn
+*reads* that is absent at the workspace root but present in the project is now
+read from the project, through the same task copy; a file at the workspace root
+still wins, `..` cannot leave the project, and writes keep their old target.
+Evidence: `tests/test_task_tree.py::test_a_bare_read_in_a_managed_project_finds_the_projects_file`.
+
 ## FIXED-1604 — Build could not pause a running turn
 
 **Severity: Medium. Area: Build (RU-14). Status: Fixed 2026-11-28.**
@@ -2721,6 +2734,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1605](#fixed-1605--a-build-turns-bare-file-path-was-read-from-the-workspace-root-not-the-project) | Low | Build / filesystem tools | Fixed 2026-11-28 |
 | [FIXED-1602](#fixed-1602--a-resumed-turn-showed-only-the-sources-found-before-the-pause) | Low | Chat (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1601](#fixed-1601--a-model-the-dialog-called-ready-still-could-not-be-sent-to) | Medium | Chat / Build / models | Fixed 2026-11-28 |
 | [FIXED-1600](#fixed-1600--chat-and-build-froze-after-a-conversation-loaded-into-them) | High | Chat / Build | Fixed 2026-11-28 |

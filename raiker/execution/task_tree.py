@@ -116,9 +116,23 @@ class TaskTreeAuthority(PathAuthority):
         self.base = base
         self.tree = tree
         self.project_relative = project_relative
+        # BUG-361 — a managed project's folder sits under the protected
+        # `.raiker/`, so the session stays bound to the workspace root. A bare
+        # path the model *reads* that is absent there but present in the
+        # project is read from the project; writes keep their old target.
+        self.read_root: Path | None = None
 
     def _resolve(self, requested: str | Path, *, for_write: bool) -> ResolvedPath:
         candidate = Path(requested)
+        if not for_write and not candidate.is_absolute() and self.read_root is not None:
+            in_project = (self.read_root / candidate).resolve()
+            in_workspace = (self.workspace_root / candidate).resolve()
+            if (
+                _within(self.read_root.resolve(), in_project)
+                and not self.tree.to_copy(in_workspace, create=False).exists()
+                and self.tree.to_copy(in_project, create=False).exists()
+            ):
+                candidate = in_project
         if candidate.is_absolute():
             candidate = self.tree.to_real(candidate)
         elif self.project_relative:

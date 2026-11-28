@@ -379,6 +379,11 @@ chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
 
+- **2026-11-28 (BUG-361)** — a managed project's Build turn reads a bare file
+  path from the project when the workspace root has no such file
+  ([FIXED-1605](FIXED_ITEMS.md#fixed-1605--a-build-turns-bare-file-path-was-read-from-the-workspace-root-not-the-project)).
+  RU-03, RU-04, RU-05, RU-07, RU-08, RU-09, RU-13 and RU-14's command freezing
+  and goal-step Pause stay open as recorded in their rows.
 - **2026-11-28 (Pause in Build)** — RU-14 advanced: Build shows Pause beside
   Stop and Resume on a paused turn, also after a reload (FIXED-1604); live on
   Windows. A bare file path in a project turn reading from the workspace root

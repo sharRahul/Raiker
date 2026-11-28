@@ -1617,6 +1617,7 @@ class RuntimeOrchestrator:
         project_id = str(envelope.prompt.metadata.get("project_id") or "").strip()
         authority = None
         task_root = None
+        read_root = None
         owner = self._source_owner(envelope)
         if store is not None and project_id:
             with contextlib.suppress(Exception):
@@ -1633,7 +1634,11 @@ class RuntimeOrchestrator:
                 # their metadata folder under .raiker is never a writable root.
                 if root.kind == "attached" and root.path is not None and not root.missing:
                     task_root = root.path
+                elif root.path is not None and not root.missing:
+                    read_root = root.path
         authority = self._task_tree_authority(envelope, owner, authority, task_root)
+        if read_root is not None and hasattr(authority, "read_root"):
+            authority.read_root = read_root
         self.tool_broker.path_authority = authority
         engine = getattr(self.tool_broker, "policy_engine", None)
         if engine is not None:

@@ -482,7 +482,6 @@ Evidence: `screenshots/not-working/` (defects),
 | ID | Severity | Area | Status |
 |---|---|---|---|
 | [BUG-360](#bug-360--legacy-answers-copied-from-stale-history-have-no-memory-provenance) | High | Memory privacy | Code closed 2026-11-17 ([FIXED-1492](FIXED_ITEMS.md#fixed-1492--bug-360-stayed-open-after-its-legacy-barrier-shipped)): legacy context is withheld once a memory changes; the owner's retained reproducer still needs one re-run |
-| [BUG-361](#bug-361--a-build-turns-bare-file-path-is-read-from-the-workspace-root-not-the-project) | Low | Build / filesystem tools | Open |
 | [BUG-194](#bug-194--the-governed-shell-has-an-os-boundary-but-no-interactive-background-or-remote-execution) | Low | Shell / sandbox / recovery | Open — rechecked 2026-10-19: Docker Desktop and Ollama are reachable on this host, but the mandatory live bypass/revocation/credential proof and production signing anchor remain |
 | [BUG-248](#bug-248--twenty-seven-live-specs-still-sign-in-inside-a-test-body) | Low | Live test harness | Open remainder — reduced again 2026-09-29 by four (`composer-parity-and-turn-honesty`, `fts5-mem03-bug194`, `mem04-bug194-observations`, `bug-37-39-40-41`), each re-run live and brought up to the product; converting them found [FIXED-632](FIXED_ITEMS.md#fixed-632--an-approval-card-covered-settings-save-changes) and [FIXED-633](FIXED_ITEMS.md#fixed-633--choosing-the-default-density-closed-the-panel-it-was-chosen-in). Ten sign in on their own: three must, and seven provider scenarios can now be converted one at a time with reachable providers |
 | [BUG-287](#bug-287--the-image-provider-round-trip-is-unverified-against-a-real-provider) | Medium | Design / image runtime / live evidence | Open remainder — reduced 2026-10-18: real OpenAI generation, edit, four-result variation, lineage, permission-off refusal and empty-allowlist refusal passed; a source-image provider refusal and a live research-reference **Sent with** check remain |
@@ -496,17 +495,6 @@ The open defects below retain their original reproductions and remediation contr
 
 ---
 
-## BUG-361 — A Build turn's bare file path is read from the workspace root, not the project
-
-**Severity: Low. Area: Build / filesystem tools. Found 2026-11-28 (RU-14 Build run).**
-In a Build conversation filed under a project, `read_file` with `part1.txt`
-failed *not_found*; the model then had to list the workspace and find the file
-under `.raiker/projects/pause-demo/`. Commands already run in the project's
-folder (FIXED-1549), so a bare path read and a bare command disagree about
-where *here* is. Expected: a relative path in a project turn resolves against
-the project's root, within the same writable-workspace bounds. Not fixed in
-this run: it touches the filesystem tool's path resolution, which every
-surface shares, and needs its own tests.
 
 ## BUG-360 — Legacy answers copied from stale history have no memory provenance
 

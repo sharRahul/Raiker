@@ -3519,7 +3519,7 @@ The first attempt was pressed late: the model asked for its last reads in one
 batch and answered, so the turn finished without a boundary to park at and
 Build said nothing. Build now shows the same *nothing left to pause* line as
 Chat (unit-checked; not re-run live). Found on the way and logged:
-[BUG-361](../plans/TO_BE_FIXED.md#bug-361--a-build-turns-bare-file-path-is-read-from-the-workspace-root-not-the-project)
+[BUG-361](../plans/FIXED_ITEMS.md#fixed-1605--a-build-turns-bare-file-path-was-read-from-the-workspace-root-not-the-project) (now FIXED-1605)
 — `read_file` with a bare name looked in the workspace root, not the project.
 Not a product fault: Qwen 3.5 9B's resumed answer named one number instead of
 the sum.

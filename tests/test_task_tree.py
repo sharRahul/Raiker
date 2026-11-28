@@ -335,3 +335,27 @@ def test_an_edit_approval_previews_against_the_copy(tmp_path: Path) -> None:
     assert preview["before_snapshot"] == "print('v2')\n"
     assert preview["proposed_text"] == "print('v3')\n"
     assert (workspace / "proj" / "src" / "app.py").read_text(encoding="utf-8") == "print('v1')\n"
+
+
+def test_a_bare_read_in_a_managed_project_finds_the_projects_file(tmp_path: Path) -> None:
+    """BUG-361 — a managed project's bare path is read from the project.
+
+    Its folder sits under the protected `.raiker/`, so the session stays bound
+    to the workspace root; a bare read absent there falls back to the project,
+    while a file at the workspace root still wins and writes are unchanged.
+    """
+    workspace = _workspace(tmp_path)
+    project = workspace / ".raiker" / "projects" / "pause-demo"
+    project.mkdir(parents=True)
+    (project / "part1.txt").write_text("from the project\n", encoding="utf-8")
+    registry = TaskWorkspaceRegistry(tmp_path / "copies", records=tmp_path / "records")
+    registry.bind(OWNER, SESSION, workspace)
+    authority = TaskTreeAuthority(
+        PathAuthority(workspace), TaskTree(registry, OWNER, SESSION), project_relative=True
+    )
+    authority.read_root = project
+
+    assert read_file(workspace, "part1.txt", authority=authority)["text"].strip() == "from the project"
+    assert read_file(workspace, "notes.md", authority=authority)["text"].strip() == "outside the project"
+    with pytest.raises(FilesystemSafetyError):
+        read_file(workspace, "../escape.txt", authority=authority)

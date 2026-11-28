@@ -776,8 +776,6 @@ async def interrupts(
     if reason == TURN_PAUSE_REASON:
         # The pause marker is the runtime's own; a client sends ``pause`` instead.
         reason = "user requested stop"
-    if body.action_type == "pause" and body.task_id:
-        raise refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, "pause_targets_live_turn_only")
     applied: list[TaskInterrupted] = []
     for task in targets:
         action = InterruptAction(

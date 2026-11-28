@@ -44,8 +44,9 @@ the six is stale; retain their distinct gates:
 
 GitHub also retained two active records whose source files were already
 deleted: *Apply general assistant identity* and *Model provider diagnostics*.
-Both are now disabled ([FIXED-1576](FIXED_ITEMS.md#fixed-1576--github-retained-two-active-workflows-after-their-files-were-removed)).
-No current test gate or historical run was deleted.
+Both were disabled ([FIXED-1576](FIXED_ITEMS.md#fixed-1576--github-retained-two-active-workflows-after-their-files-were-removed)),
+then removed from GitHub on 2026-11-28 by deleting their five old runs at the
+owner's request. No current test gate was touched.
 
 ## Authority and purpose
 

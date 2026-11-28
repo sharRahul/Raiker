@@ -47,6 +47,8 @@ Found on a clean Windows 11 Home VM (no Python, Node or WSL)
 - **A citation marker reached the answer raw.** GPT-4.1 Mini's resumed answer
   ended with `[s3]` beside the rendered source chips (RT-PAUSE-04). Not caused
   by the pause; the runtime should render or strip a marker it did not issue.
+- **The *nothing left to pause* notice outlives its turn.** It stays at the
+  top of Chat after the next turn finishes (RT-PAUSE-10).
 - **The paused line and the stored reply repeat each other.** The row reads
   *Paused at a safe boundary…* above a reply that says *Paused at your
   request…*; Stop has the same doubling.

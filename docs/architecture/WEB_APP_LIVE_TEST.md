@@ -3498,6 +3498,19 @@ The first attempts ran the main checkout's code through the shared virtual
 environment's `raiker-web` script, which ignores the worktree; the host was
 restarted with `PYTHONPATH` set to the checkout under test.
 
+### Re-run — 2026-11-28, after the task-pause fix (`27073dc6`)
+
+Same Linux PC, a fresh workspace and account, OpenAI connected through the UI,
+GPT-4.1 Mini.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-PAUSE-06 | Pause a sequential seven-call turn | Parks after the first call with **Resume** | Pass |
+| RT-PAUSE-07 | Wait 8 s while paused; check Approvals | Still one paused turn, `tool_calls_made: 1`; no pending approval | Pass |
+| RT-PAUSE-08 | Reload, then **Resume** | **Resume** still offered; the same turn finishes all seven steps | Pass |
+| RT-PAUSE-09 | Resume the same pause again, also through the approval route; resume a non-pause id | 409 `suspended_turn_already_resumed` twice; 404 | Pass |
+| RT-PAUSE-10 | Pause while a no-tool answer streams | Answer completes; *…there was nothing left to pause* | Pass (the notice stays at the top of the page after the next turn; filed in TO_BE_FIXED) |
+| RT-PAUSE-11 | Next turn after that leftover pause | Completes normally, not paused | Pass |
 
 ## Result — 2026-11-28 (RU-14 Pause in Build)
 

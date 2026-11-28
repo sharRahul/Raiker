@@ -294,8 +294,8 @@
         {/if}
       </div>
       <p class="sub">
-        What first run sets up, and the checks it makes — measured here, sent nowhere. The same
-        checks print with <code class="mono">raiker doctor</code>.
+        What first run sets up, and the checks it makes — measured here, sent nowhere. The machine
+        checks also print with <code class="mono">raiker doctor</code>.
       </p>
       <div class="machine-cols">
         <div class="machine-col">

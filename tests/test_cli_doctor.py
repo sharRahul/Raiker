@@ -59,3 +59,16 @@ def test_doctor_runs_on_this_machine(tmp_path: Path, capsys: pytest.CaptureFixtu
     out = capsys.readouterr().out
     assert code in {0, 1}
     assert "Operating system" in out
+
+
+def test_doctor_checks_the_apps_data_folder_by_default(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # BUG-363 — not whichever folder the terminal happens to be in.
+    seen: list[Path] = []
+    monkeypatch.setattr("raiker.app.launcher.default_workspace", lambda: tmp_path / "data")
+    monkeypatch.setattr(
+        "raiker.app.system_check.system_readiness", lambda root: seen.append(root) or _report(True)
+    )
+    assert cli.main(["doctor"]) == 0
+    assert seen == [(tmp_path / "data").resolve()]

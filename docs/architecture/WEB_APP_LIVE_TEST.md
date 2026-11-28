@@ -3558,3 +3558,26 @@ without a reload.
 
 Not product faults: Qwen 3.5 9B often answered *Tool completed.* instead of
 the temperatures, and the Ollama cloud models need account credit.
+
+## Result — 2026-11-28 (fresh Windows machine, RU-08 and RU-09)
+
+A clean Windows 11 Home VM (build 26300, 4 cores, 16 GB, no GPU): no Python,
+Node or WSL. Installed with `winget` (Python 3.12.10
+and Node 26 in 1 min 52 s), `pip install -e ".[dev]"` (1 min 02 s), `npm --prefix
+web ci` and `build` (30 s); then `raiker-app --no-browser` on a new workspace,
+driven with Playwright at 1440 × 900 and 390 px. No provider key was entered,
+so no model answered.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-FRESH-WIN-01 | `raiker doctor` before anything is set up | Every machine check with its fix; *Ready* when nothing mandatory fails | Pass in 1.7 s; it measured the terminal's folder until FIXED-1607 |
+| RT-FRESH-WIN-02 | Create the account | First run opens on *Name* | Pass, about 20 s while the host prepared encrypted storage |
+| RT-FRESH-WIN-03 | Skip every first-run step | *Setup is saved. Chat and Build need a model…*; Home with **Set up model** | Pass, Home 25 s after the account |
+| RT-FRESH-WIN-04 | Observability → *Health, in detail* | **This machine** *2 to fix*: Model and Command sandbox (*Set up WSL2*) need a fix; Backups and Search by meaning *check*; Voice, Updates and Always-on *info*; Disk and memory *ok* | Pass — exactly what first run left unset |
+| RT-FRESH-WIN-05 | Host log during first run | No request repeated without end | Fail — the tray polled `/api/tray/session` forever (FIXED-1606) |
+
+Found: FIXED-1606, FIXED-1607 and the items under
+[Fresh Windows machine](../plans/TO_BE_FIXED.md#fresh-windows-machine--remaining-findings-2026-11-28)
+(doctor lacks the first-run facts; first run says *three things* over seven
+steps). Not covered: a timed first answer (no model), and Linux.
+

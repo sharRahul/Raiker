@@ -13,10 +13,30 @@ The remaining requested work is still open:
 | RU-03 | Restricted-account isolation gaps and the native setup journey; retain refusal until containment is qualified. |
 | RU-05 | Production MXC adapter, resource limits and lifecycle qualification; the probe alone is not the adapter. |
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
-| RU-09 | Timed clean-machine first useful answer on Windows and Linux. This development checkout is not a clean machine. |
+| RU-09 | Timed clean-machine first useful answer on Windows and Linux. A clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer; the timed answer and the Linux pass remain. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. |
 | RU-14 | Turn parking and Resume ship for Chat (FIXED-1599) and Build (FIXED-1604). Open: freezing a running command's process tree (`cgroup.freeze`, Job Object, `SIGSTOP`), stopping a command frozen past the limit (default 30 minutes), and Pause for goal steps. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
+
+## Fresh Windows machine — remaining findings (2026-11-28)
+
+Found on a clean Windows 11 Home VM (no Python, Node or WSL)
+([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-fresh-windows-machine-ru-08-and-ru-09)).
+
+- **BUG-364 — `raiker doctor` does not print the first-run facts.** Health's
+  *Set up by first run* (model, command sandbox, backups, search by meaning,
+  voice, updates, always-on, disk and memory) is computed in the browser
+  (`web/src/lib/healthFacts.ts`); `doctor` prints only the machine checks. RU-08
+  wants one list in both places: move the facts to an API the CLI can read.
+- **First run's count disagrees with itself.** It opens with *Let's set up
+  three things* above a seven-step progress line (Name · This device · Voice ·
+  Model · Privacy · Check · Start); RU-09 specifies four steps.
+- **No sandbox is possible without WSL2.** Health correctly reads *Command
+  sandbox — needs a fix · Set up WSL2*; on Windows Home with WSL absent this is
+  the RU-03 restricted-account work, not a new fault.
+- **Credential protection is off in a source checkout.** `keyring` is not in
+  the `dev` extra, so Windows Data Protection is unused and a source-checkout
+  `mypy` reports two missing-import errors in `raiker/auth/os_keystore.py`.
 
 ## RU-14 live run — remaining findings (2026-11-28)
 

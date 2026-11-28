@@ -47,12 +47,20 @@ def doctor(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="raiker doctor", description="Check this machine and say what to fix."
     )
-    parser.add_argument("--workspace", default=".", help="Raiker's data folder to check.")
+    parser.add_argument(
+        "--workspace",
+        default=None,
+        help="Raiker's data folder to check (default: where the Raiker app keeps its data).",
+    )
     parser.add_argument("--json", action="store_true", help="Print the checks as JSON.")
     args = parser.parse_args(argv)
+    from raiker.app.launcher import default_workspace
     from raiker.app.system_check import system_readiness
 
-    report = system_readiness(Path(args.workspace).resolve())
+    # BUG-363 — the default was the current folder, so "Free storage … where
+    # Raiker keeps data" measured whichever folder the terminal was in.
+    workspace = Path(args.workspace) if args.workspace else default_workspace()
+    report = system_readiness(workspace.expanduser().resolve())
     if args.json:
         import json
 

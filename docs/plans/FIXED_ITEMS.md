@@ -1,5 +1,30 @@
 # Fixed items
 
+## FIXED-1607 — `raiker doctor` checked the terminal's folder, not Raiker's data
+
+**Severity: Low. Area: Health / CLI (RU-08; was BUG-363). Status: Fixed 2026-11-28.**
+On a fresh Windows machine, `raiker doctor` without `--workspace` measured
+*Free storage … where Raiker keeps data* in whichever folder the terminal was
+in, because the default was `.`. It now defaults to the folder the Raiker app
+uses (`%LOCALAPPDATA%\Raiker`, `~/Library/Application Support/Raiker`,
+`~/.local/share/raiker`). Health's **This machine** now says the *machine*
+checks also print with `raiker doctor`; the first-run facts do not yet (see
+[TO_BE_FIXED](TO_BE_FIXED.md#fresh-windows-machine--remaining-findings-2026-11-28)).
+Evidence: `tests/test_cli_doctor.py::test_doctor_checks_the_apps_data_folder_by_default`;
+live record [RT-FRESH-WIN](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-fresh-windows-machine-ru-08-and-ru-09).
+
+## FIXED-1606 — The tray polled a spent sign-in secret forever after first run
+
+**Severity: Medium. Area: Host / native tray (was BUG-362). Status: Fixed 2026-11-28.**
+On a fresh Windows machine the host log showed `POST /api/tray/session` twice a
+second for as long as Raiker ran: 85 × `409` during first run, then `401` without
+end after the account was created. The tray's one-time secret was exchanged with
+a one-second client timeout; the host, busy just after registration, consumed
+the secret but answered too late, and every retry was refused. The tray now
+waits up to fifteen seconds for the answer and treats `401` as final, printing
+one line that points to the Host control.
+Evidence: `tests/test_tray_auth.py::test_tray_stops_on_a_consumed_secret_instead_of_polling_forever`.
+
 ## FIXED-1605 — A Build turn's bare file path was read from the workspace root, not the project
 
 **Severity: Low. Area: Build / filesystem tools (was BUG-361). Status: Fixed 2026-11-28.**
@@ -2734,6 +2759,8 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1607](#fixed-1607--raiker-doctor-checked-the-terminals-folder-not-raikers-data) | Low | Health / CLI (RU-08) | Fixed 2026-11-28 |
+| [FIXED-1606](#fixed-1606--the-tray-polled-a-spent-sign-in-secret-forever-after-first-run) | Medium | Host / native tray | Fixed 2026-11-28 |
 | [FIXED-1605](#fixed-1605--a-build-turns-bare-file-path-was-read-from-the-workspace-root-not-the-project) | Low | Build / filesystem tools | Fixed 2026-11-28 |
 | [FIXED-1602](#fixed-1602--a-resumed-turn-showed-only-the-sources-found-before-the-pause) | Low | Chat (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1601](#fixed-1601--a-model-the-dialog-called-ready-still-could-not-be-sent-to) | Medium | Chat / Build / models | Fixed 2026-11-28 |

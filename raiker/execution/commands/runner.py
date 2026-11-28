@@ -6,11 +6,18 @@ import queue
 import signal
 import subprocess
 import threading
+import time
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
 from raiker.execution.commands.models import CommandRequest, CommandState
+from raiker.execution.commands.process_freeze import (
+    DEFAULT_FROZEN_LIMIT_SECONDS,
+    freeze_tree,
+    thaw_quietly,
+    thaw_tree,
+)
 from raiker.execution.commands.redactor import StreamingRedactor
 
 
@@ -140,6 +147,7 @@ class _PtyProcess:
         # for the full deadline after the child had already exited.
         os.close(replica)
         self.pty = True
+        self.pid = self._process.pid
 
     def iter_events(self) -> Iterator[tuple[str, bytes]]:
         try:
@@ -201,6 +209,7 @@ class _PopenProcess:
             start_new_session=os.name != "nt",
         )
         self.pty = False
+        self.pid = self._process.pid
 
     def iter_events(self) -> Iterator[tuple[str, bytes]]:
         events: queue.Queue[tuple[str, bytes | None]] = queue.Queue()
@@ -294,6 +303,11 @@ class RunningProcess:
         self._timer = threading.Timer(request.timeout_seconds, self._timeout)
         self._timer.daemon = True
         self._timer.start()
+        self._started = time.monotonic()
+        self._paused_at: float | None = None
+        self._frozen_timer: threading.Timer | None = None
+        #: Why a command stopped when its state alone does not say (RU-14).
+        self.stopped_reason: str | None = None
 
     def _pump(self) -> None:
         redactor = StreamingRedactor(registered=self._registered_secrets)
@@ -361,7 +375,71 @@ class RunningProcess:
         with self._lock:
             if self._forced_state is None:
                 self._forced_state = CommandState.CANCELLED
+        self._thaw_before_stop()
         self.process.terminate_tree()
+
+    # ── RU-14: pause freezes the process tree; resume lets it continue ──
+
+    @property
+    def paused(self) -> bool:
+        return self._paused_at is not None
+
+    def pause(self, *, frozen_limit_seconds: float = DEFAULT_FROZEN_LIMIT_SECONDS) -> bool:
+        """Freeze every process of this command. False when it cannot be frozen.
+
+        The command's own timeout is held while it is frozen, and a command
+        frozen longer than ``frozen_limit_seconds`` is stopped and reported
+        (``stopped_reason == "frozen_too_long"``), never left holding the sandbox.
+        """
+        pid = getattr(self.process, "pid", None)
+        with self._lock:
+            if self._done.is_set() or self._paused_at is not None or pid is None:
+                return False
+            if not freeze_tree(int(pid)):
+                thaw_quietly(int(pid))
+                return False
+            self._paused_at = time.monotonic()
+            self._timer.cancel()
+            self._frozen_timer = threading.Timer(frozen_limit_seconds, self._frozen_too_long)
+            self._frozen_timer.daemon = True
+            self._frozen_timer.start()
+            return True
+
+    def resume(self) -> bool:
+        pid = getattr(self.process, "pid", None)
+        with self._lock:
+            if self._paused_at is None or pid is None or self._done.is_set():
+                return False
+            if self._frozen_timer is not None:
+                self._frozen_timer.cancel()
+            ran_for = self._paused_at - self._started
+            # The time spent frozen is not the command's time.
+            self._started = time.monotonic() - ran_for
+            self._paused_at = None
+            thaw_tree(int(pid))
+            left = max(0.0, self.request.timeout_seconds - ran_for)
+            self._timer = threading.Timer(left, self._timeout)
+            self._timer.daemon = True
+            self._timer.start()
+            return True
+
+    def _frozen_too_long(self) -> None:
+        if self._done.is_set():
+            return
+        with self._lock:
+            if self._forced_state is None:
+                self._forced_state = CommandState.CANCELLED
+            self.stopped_reason = "frozen_too_long"
+        self._thaw_before_stop()
+        self.process.terminate_tree()
+
+    def _thaw_before_stop(self) -> None:
+        pid = getattr(self.process, "pid", None)
+        if self._paused_at is not None and pid is not None:
+            if self._frozen_timer is not None:
+                self._frozen_timer.cancel()
+            self._paused_at = None
+            thaw_quietly(int(pid))
 
 
 class _RunnerTerminalProcess(_PopenProcess):

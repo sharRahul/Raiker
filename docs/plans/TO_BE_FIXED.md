@@ -14,8 +14,8 @@ The remaining requested work is still open:
 | RU-05 | Production MXC adapter, resource limits and lifecycle qualification; the probe alone is not the adapter. |
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
 | RU-09 | Timed clean-machine first useful answer on Windows and Linux. A clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer; the timed answer and the Linux pass remain. |
-| RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. |
-| RU-14 | Turn parking and Resume ship for Chat (FIXED-1599) and Build (FIXED-1604). Open: freezing a running command's process tree (`cgroup.freeze`, Job Object, `SIGSTOP`), stopping a command frozen past the limit (default 30 minutes), and Pause for goal steps. |
+| RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
+| RU-14 | Turn parking and Resume ship for Chat (FIXED-1599) and Build (FIXED-1604); a running command's tree freezes and thaws with the 30-minute limit (FIXED-1608). Open: turn Pause calling `RunningProcess.pause()` for its running command, `cgroup.freeze` for a command that leaves its process group on Linux, macOS `SIGSTOP` to the sandbox account's processes, and Pause for goal steps. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
 ## Fresh Windows machine — remaining findings (2026-11-28)

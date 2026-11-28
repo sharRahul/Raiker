@@ -1,5 +1,22 @@
 # Fixed items
 
+## FIXED-1608 — A running command could not be frozen, only stopped
+
+**Severity: Medium. Area: Commands (RU-14). Status: Fixed 2026-11-28.**
+Pause had nothing to act on once a command was running: the runner could stop
+a process tree but not hold it. `RunningProcess.pause()` now freezes the whole
+tree (Windows: every descendant suspended with `NtSuspendProcess`; Linux and
+macOS: `SIGSTOP` to the command's own process group) and `resume()` lets the
+same processes continue. Time spent frozen does not count against the
+command's timeout, and a command frozen past the limit (default 30 minutes) is
+stopped with `stopped_reason == "frozen_too_long"`. A tree that cannot be
+fully frozen is thawed and reported as not paused. Turn Pause does not yet
+call this for a running command; see
+[TO_BE_FIXED](TO_BE_FIXED.md#open-ru-qualification--review-2026-11-28).
+Evidence: `tests/test_command_freeze.py` — a parent and its child write no
+byte for a second while paused and both finish all forty ticks after Resume
+(live on Windows 11; Linux in CI).
+
 ## FIXED-1607 — `raiker doctor` checked the terminal's folder, not Raiker's data
 
 **Severity: Low. Area: Health / CLI (RU-08; was BUG-363). Status: Fixed 2026-11-28.**
@@ -2759,6 +2776,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1608](#fixed-1608--a-running-command-could-not-be-frozen-only-stopped) | Medium | Commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1607](#fixed-1607--raiker-doctor-checked-the-terminals-folder-not-raikers-data) | Low | Health / CLI (RU-08) | Fixed 2026-11-28 |
 | [FIXED-1606](#fixed-1606--the-tray-polled-a-spent-sign-in-secret-forever-after-first-run) | Medium | Host / native tray | Fixed 2026-11-28 |
 | [FIXED-1605](#fixed-1605--a-build-turns-bare-file-path-was-read-from-the-workspace-root-not-the-project) | Low | Build / filesystem tools | Fixed 2026-11-28 |

@@ -1,5 +1,20 @@
 # Fixed items
 
+## FIXED-1604 — Build could not pause a running turn
+
+**Severity: Medium. Area: Build (RU-14). Status: Fixed 2026-11-28.**
+Pause parked a Chat turn at its next safe boundary (FIXED-1599), but Build's
+composer offered only **Stop safely**, and a Build turn parked by any other
+route read as *Stopped* with no way to continue it. Build now shows **Pause**
+beside Stop, marks a turn paused from its `turn_paused` event, learns which of
+a reopened conversation's turns are paused, and offers **Resume**, which
+streams the same turn through the paused-turn resume path and refreshes its
+sources, Changes and the sandbox view when it finishes. A pause that arrives
+while the last answer is being written says there was nothing left to pause,
+as in Chat. Evidence: `BuildView.test.ts` (*resumes a paused Build turn as the
+same turn*); live on Windows with Qwen 3.5 9B (RT-PAUSE-BUILD-01 to 04 in the
+[live record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-14-pause-in-build)).
+
 ## FIXED-1603 — Every new chat said it was not moved into a project that did not exist
 
 **Severity: Medium. Area: Chat / projects. Status: Fixed 2026-11-28.**

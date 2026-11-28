@@ -15,7 +15,7 @@ The remaining requested work is still open:
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
 | RU-09 | Timed clean-machine first useful answer on Windows and Linux. This development checkout is not a clean machine. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. |
-| RU-14 | Turn parking and Resume ship for Chat (FIXED-1599). Open: freezing a running command's process tree (`cgroup.freeze`, Job Object, `SIGSTOP`), stopping a command frozen past the limit (default 30 minutes), and Pause in Build and for goal steps, whose views do not yet show Resume. |
+| RU-14 | Turn parking and Resume ship for Chat (FIXED-1599) and Build (FIXED-1604). Open: freezing a running command's process tree (`cgroup.freeze`, Job Object, `SIGSTOP`), stopping a command frozen past the limit (default 30 minutes), and Pause for goal steps. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
 ## RU-14 live run — remaining findings (2026-11-28)
@@ -494,6 +494,18 @@ Evidence: `screenshots/not-working/` (defects),
 The open defects below retain their original reproductions and remediation contracts. Closed defect evidence is in [`FIXED_ITEMS.md`](FIXED_ITEMS.md); previously removed topic-review rationale remains in Git history.
 
 ---
+
+## BUG-361 — A Build turn's bare file path is read from the workspace root, not the project
+
+**Severity: Low. Area: Build / filesystem tools. Found 2026-11-28 (RU-14 Build run).**
+In a Build conversation filed under a project, `read_file` with `part1.txt`
+failed *not_found*; the model then had to list the workspace and find the file
+under `.raiker/projects/pause-demo/`. Commands already run in the project's
+folder (FIXED-1549), so a bare path read and a bare command disagree about
+where *here* is. Expected: a relative path in a project turn resolves against
+the project's root, within the same writable-workspace bounds. Not fixed in
+this run: it touches the filesystem tool's path resolution, which every
+surface shares, and needs its own tests.
 
 ## BUG-360 — Legacy answers copied from stale history have no memory provenance
 

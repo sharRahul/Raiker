@@ -61,7 +61,7 @@ build is still owed for every item (the regular-use journeys in
 | RU-11 Memory as a summary | Done | Summary, inline Edit/Forget, Use memory, saved conversation Incognito and local meaning setup; real embedding and four chat-turn conditions pass ([FIXED-1584](FIXED_ITEMS.md#fixed-1584--conversation-incognito-was-missing-and-goal-noticing-ignored-memory-opt-out)) | None for RU-11; clean-machine timing remains RU-09 |
 | RU-12 Remembers its own work | Done | Lessons from a project task's own command records, kept with Undo and recalled in that project unless its memory is disabled; the failing command's result carries the lesson ([FIXED-1585](FIXED_ITEMS.md#fixed-1585--raiker-did-not-remember-what-its-own-work-taught), [FIXED-1589](FIXED_ITEMS.md#fixed-1589--lessons-were-never-filed-or-recalled-in-a-real-project)); live three-task journey on Windows passes ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-12-lessons-in-a-real-project)) | — |
 | RU-13 Always-on host | Partly done | Detached desktop host and existing per-user startup; matching workspace/port registration, frozen launch command and honest Windows restart controls ([FIXED-1593](FIXED_ITEMS.md#fixed-1593--startup-registration-promised-a-restart-it-could-not-perform)) | Supervised Windows host, in-app setup, Linux lingering, service ownership and delivery/logout/reboot qualification |
-| RU-14 Pause and Resume a running step | Partial | A Chat turn parks at its next safe boundary and Resume re-enters the same turn ([FIXED-1599](FIXED_ITEMS.md#fixed-1599--pause-could-not-interrupt-a-running-turn)); live RT-PAUSE-01–05 on Linux and Windows ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-14-on-windows)) | Freeze a running command's process tree, the frozen-command limit, Pause in Build and for goal steps |
+| RU-14 Pause and Resume a running step | Partial | A Chat turn parks at its next safe boundary and Resume re-enters the same turn ([FIXED-1599](FIXED_ITEMS.md#fixed-1599--pause-could-not-interrupt-a-running-turn)); live RT-PAUSE-01–05 on Linux and Windows ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-14-on-windows)); Pause and Resume in Build ([FIXED-1604](FIXED_ITEMS.md#fixed-1604--build-could-not-pause-a-running-turn)) | Freeze a running command's process tree, the frozen-command limit, Pause for goal steps |
 | RU-15 Raiker as an MCP server | Done | `raiker mcp-serve`: seven read-only tools over stdio, each read governed and audited ([FIXED-1590](FIXED_ITEMS.md#fixed-1590--other-agents-could-not-reach-raikers-memory-notes-or-tasks)) | Writes over MCP need an approval channel the caller can wait on; not planned |
 | RU-16 Import another agent's setup | Done | `AGENTS.md`/`CLAUDE.md`/`.cursorrules` ([FIXED-1536](FIXED_ITEMS.md#fixed-1536--a-projects-agentsmd-or-claudemd-was-ignored), [FIXED-1542](FIXED_ITEMS.md#fixed-1542--a-projects-cursorrules-was-ignored)), Hermes and Markdown memory ([FIXED-1541](FIXED_ITEMS.md#fixed-1541--another-agents-markdown-memory-could-not-be-imported)), Claude Desktop / Cursor `mcpServers` paste ([FIXED-1561](FIXED_ITEMS.md#fixed-1561--an-owner-could-not-add-a-local-mcp-server-and-none-could-drive-an-application)) ; the `.cursor/rules` folder ([FIXED-1569](FIXED_ITEMS.md#fixed-1569--a-projects-cursorrules-folder-was-ignored)); ChatGPT and Claude `conversations.json` ([FIXED-1572](FIXED_ITEMS.md#fixed-1572--chatgpt-and-claude-conversation-exports-could-not-be-imported)) | — |
 | RU-17 Move to another machine | Done | Passphrase-sealed move file from Settings → Backups, opened by first run's *I have a backup*; re-keyed on arrival, provider keys asked for again ([FIXED-1597](FIXED_ITEMS.md#fixed-1597--raiker-could-not-be-moved-to-another-machine)); live two-host journey passes | — |
@@ -330,7 +330,8 @@ history intact (the last row of BUG-355).
 *Progress 2026-11-28:* the second half is done — a Chat turn paused between
 tool calls parks and resumes as the same turn with its history intact, also
 after a reload ([FIXED-1599](FIXED_ITEMS.md#fixed-1599--pause-could-not-interrupt-a-running-turn)).
-Command freezing, its time limit, and Pause in Build and goal steps are open.
+Build pauses and resumes the same way ([FIXED-1604](FIXED_ITEMS.md#fixed-1604--build-could-not-pause-a-running-turn)).
+Command freezing, its time limit, and Pause for goal steps are open.
 
 ### F. Interoperability
 
@@ -378,6 +379,12 @@ chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
 
+- **2026-11-28 (Pause in Build)** — RU-14 advanced: Build shows Pause beside
+  Stop and Resume on a paused turn, also after a reload (FIXED-1604); live on
+  Windows. A bare file path in a project turn reading from the workspace root
+  is logged as BUG-361. RU-03, RU-04, RU-05, RU-07, RU-08, RU-09 and RU-13
+  still need the clean machines, macOS host, native-account work or service
+  qualification recorded in their rows; none were closed in this run.
 - **2026-11-28 (Open RU review)** — repaired startup identity, frozen launch
   commands and Windows restart reporting (FIXED-1593); early refusals no
   longer file phantom sessions (FIXED-1594); Memory names its tools permission

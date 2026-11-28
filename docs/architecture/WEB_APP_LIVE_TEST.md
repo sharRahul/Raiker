@@ -3499,6 +3499,31 @@ environment's `raiker-web` script, which ignores the worktree; the host was
 restarted with `PYTHONPATH` set to the checkout under test.
 
 
+## Result — 2026-11-28 (RU-14 Pause in Build)
+
+Windows 11, this branch served by `raiker-web --port 8766` on a fresh
+workspace (`scripts/reset_live_workspace.py`) with a rebuilt SPA. A new
+account; Ollama on this machine with Qwen 3.5 9B. A project *Pause demo* with
+six small text files; each Build turn read them one `read_file` call at a
+time. Driven in the browser pane; state read from
+`/api/sessions/{id}/paused-turns`.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-PAUSE-BUILD-01 | While a Build turn runs | **Pause** beside **Stop safely** in Build's composer | Pass |
+| RT-PAUSE-BUILD-02 | Pause a six-read Build turn after its first reads | Parks after two reads: *Paused at a safe boundary — nothing is running* with **Resume**; *2 calls · 2 sources* | Pass |
+| RT-PAUSE-BUILD-03 | Reload, then look at the turn | **Resume** is still offered | Pass |
+| RT-PAUSE-BUILD-04 | **Resume** | Continues at the third file; *6 calls · 6 sources*, no read repeated; the paused record is gone | Pass |
+
+The first attempt was pressed late: the model asked for its last reads in one
+batch and answered, so the turn finished without a boundary to park at and
+Build said nothing. Build now shows the same *nothing left to pause* line as
+Chat (unit-checked; not re-run live). Found on the way and logged:
+[BUG-361](../plans/TO_BE_FIXED.md#bug-361--a-build-turns-bare-file-path-is-read-from-the-workspace-root-not-the-project)
+— `read_file` with a bare name looked in the workspace root, not the project.
+Not a product fault: Qwen 3.5 9B's resumed answer named one number instead of
+the sum.
+
 ## Result — 2026-11-28 (RU-14 on Windows)
 
 Windows 11, the main checkout served by `raiker-web --port 8765` on a fresh

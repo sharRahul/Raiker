@@ -14,13 +14,14 @@ import { routeStateFromHash } from "../routeState";
 import * as desktopNotices from "../desktopNotice";
 
 const streamPromptMock = vi.hoisted(() => vi.fn());
+const streamResumePausedMock = vi.hoisted(() => vi.fn());
 vi.mock("../voice", async (importOriginal) => ({
   ...await importOriginal<typeof import("../voice")>(),
   isLocalVoicePage: () => true,
 }));
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
-  return { ...actual, streamPrompt: streamPromptMock };
+  return { ...actual, streamPrompt: streamPromptMock, streamResumePausedTurn: streamResumePausedMock };
 });
 
 import BuildView from "./BuildView.svelte";
@@ -29,6 +30,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   streamPromptMock.mockReset();
+  streamResumePausedMock.mockReset();
   resetModels();
   // Build remembers its project across visits, which is the product behaviour —
   // so a test that selected one must not hand it to the next test.
@@ -1089,6 +1091,40 @@ describe("Build conversation restore", () => {
     await fireEvent.input(screen.getByLabelText("Describe the change"), { target: { value: "Second" } });
     await fireEvent.click(sendButton());
     expect(await screen.findByText("Answer 2.")).toBeInTheDocument();
+  });
+
+  // RU-14 — a Build turn the owner paused reopens as paused and Resume
+  // continues the same turn, as in Chat.
+  it("resumes a paused Build turn as the same turn", async () => {
+    stubFetch(baseRoutes({
+      "GET /api/sessions/sess_prior": {
+        ...PRIOR_SESSION,
+        turns: [{ ...PRIOR_SESSION.turns[0], status: "stopped", summary: "Paused at your request." }],
+      },
+      "GET /api/sessions/sess_prior/paused-turns": {
+        session_id: "sess_prior",
+        paused_turns: [{
+          pause_id: "pause_turn_prior", session_id: "sess_prior", turn_id: "turn_prior",
+          tool_calls_made: 1, created_at: "2026-08-29T09:00:30Z",
+        }],
+      },
+      "GET /api/sessions/sess_prior/attachments": { session_id: "sess_prior", files: [] },
+      "GET /api/sessions/sess_prior/sources": { session_id: "sess_prior", sources: [] },
+      "GET /api/approvals": [],
+    }));
+    streamResumePausedMock.mockImplementation(async (_id: string, onEvent: (ev: StreamEvent) => void) => {
+      onEvent({
+        kind: "final", text: "", event_type: "", payload: {},
+        response: { ...finalResponse("Settings page finished."), session_id: "sess_prior", turn_id: "turn_prior" },
+      } as StreamEvent);
+    });
+    render(BuildView, { props: { projects: BUILD_PROJECTS, sessionId: "sess_prior" } });
+
+    expect(await screen.findByText(/Paused at a safe boundary/)).toBeInTheDocument();
+    await fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+
+    expect(await screen.findByText("Settings page finished.")).toBeInTheDocument();
+    expect(streamResumePausedMock).toHaveBeenCalledWith("pause_turn_prior", expect.any(Function));
   });
 
   it("says so when the stored conversation cannot be read", async () => {

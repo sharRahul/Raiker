@@ -463,8 +463,12 @@ replaced* — and nothing more runs. Check **Connections → Services → GitHub
 turn.
 
 **While a Build turn runs**, Run becomes **Stop safely**, or **Queue** once you
-type a follow-up. The running row, its step list and the follow-up pills work
-as in Chat; see [Working in Chat](working-in-chat.md).
+type a follow-up, with **Pause** beside Stop. Pause parks the turn after the
+step it is on — *Paused at a safe boundary* with **Resume**, also after a
+reload — and Resume carries on in the same turn with everything it has done.
+A pause pressed while the last answer is being written has nothing left to
+park, and Build says so. The running row, its step list and the follow-up pills
+work as in Chat; see [Working in Chat](working-in-chat.md).
 
 **Stopping a turn** keeps its record. A Build turn you stop is closed as
 **Stopped** at its next safe boundary; the target it started on stays recorded,

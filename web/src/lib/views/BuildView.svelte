@@ -68,7 +68,7 @@
   import SourceChips from "../components/SourceChips.svelte";
   import SourceExcerptPanel from "../components/SourceExcerptPanel.svelte";
   import { densityGap, workSurface } from "../workSurface";
-  import { api, ApiError, streamPrompt, streamResumeAfterApproval } from "../api";
+  import { api, ApiError, streamPrompt, streamResumeAfterApproval, streamResumePausedTurn } from "../api";
   import { ComposerLookups } from "../composerLookups.svelte";
   import { ApprovalReview } from "./build/approvalReview.svelte";
   import { InlineSources } from "./build/inlineSources.svelte";
@@ -271,6 +271,8 @@
     retryOf?: string | null;
     // Refused before sending (an execution profile, a RAIKER.md to review).
     refusal?: TurnRefusal | null;
+    // RU-14 — parked at a safe boundary by Pause; Resume re-enters this turn.
+    pausedId?: string | null;
   }
 
   // BUG-35 — Build carries files too. Same store, same limits, same governed
@@ -407,6 +409,7 @@
       // chips, sources and recall; holding the loading line through them left
       // "Loading conversation…" above a conversation that had already drawn.
       historyLoading = false;
+      void restorePausedTurns(id);
       await restoreAttachmentChips(id);
       await sources.refresh(id);
       await review.load();
@@ -774,11 +777,21 @@
     runningTurn.observe(running.events);
   });
   let turnWasRunning = false;
+  let pauseNotice = $state<string | null>(null);
   $effect(() => {
     const now = streaming;
-    if (now && !turnWasRunning) runningTurn.begin();
+    if (now && !turnWasRunning) {
+      pauseNotice = null;
+      runningTurn.begin();
+    }
     if (!now && turnWasRunning) {
       runningTurn.observe(runningEvents);
+      // RU-14 — as in Chat: a pause that arrived while the last answer was
+      // being written had no boundary left to park at; say so.
+      const last = turns[turns.length - 1];
+      if (runningTurn.pausing && last !== undefined && !last.pausedId) {
+        pauseNotice = "The turn finished before its next safe boundary, so there was nothing left to pause.";
+      }
       runningTurn.end();
     }
     turnWasRunning = now;
@@ -1714,6 +1727,9 @@
             }
           } else {
             turn.events = [...turn.events, event];
+            if (event.kind === "lifecycle" && event.event_type === "turn_paused") {
+              turn.pausedId = String(event.payload.pause_id ?? "") || null;
+            }
             const streamed = planFromEvent(event);
             if (streamed !== null) plan = streamed;
           }
@@ -1865,6 +1881,72 @@
       // that proposed it, so this is the moment the working tree moved. Without
       // it Changes — and its patch review — kept showing the tree from before
       // the owner pressed Accept.
+      noteWorkingTreeMayHaveChanged();
+      void scrollToEnd();
+    }
+  }
+
+  /** RU-14 — a reopened conversation learns which of its turns are paused. */
+  async function restorePausedTurns(id: string) {
+    try {
+      const { paused_turns } = await api.pausedTurns(id);
+      if (sessionId !== id) return;
+      for (const row of paused_turns) {
+        const turn = turns.find((candidate) => candidate.response?.turn_id === row.turn_id);
+        if (turn !== undefined) turn.pausedId = row.pause_id;
+      }
+    } catch {
+      // Unlisted, a paused turn still reads as stopped; nothing is lost.
+    }
+  }
+
+  /** RU-14 — continue a paused Build turn as the same turn, as Chat does. */
+  async function resumePausedTurn(turn: BuildTurn) {
+    const pauseId = turn.pausedId;
+    if (!pauseId || streaming || turn.streaming) return;
+    turn.pausedId = null;
+    turn.resumeState = "continuing";
+    turn.resumeNote = "Resuming…";
+    turn.streaming = true;
+    turn.error = null;
+    streaming = true;
+    runningTurn.sessionId = sessionId;
+    void scrollToEnd();
+    try {
+      await streamResumePausedTurn(pauseId, (event) => {
+        if (event.kind === "final" && event.response !== null) {
+          turn.response = event.response;
+          turn.resumeState = null;
+          turn.resumeNote = null;
+          void sources.refresh(event.response.session_id);
+          void refreshContextUsage();
+          void review.load();
+        } else if (event.kind === "error") {
+          turn.error = event.text || "The resumed turn reported an error.";
+        } else {
+          turn.events = [...turn.events, event];
+          if (event.kind === "lifecycle" && event.event_type === "turn_paused") {
+            turn.pausedId = String(event.payload.pause_id ?? "") || null;
+          }
+          const streamed = planFromEvent(event);
+          if (streamed !== null) plan = streamed;
+        }
+        void scrollToEnd();
+      });
+    } catch (error) {
+      turn.resumeState = null;
+      turn.resumeNote = null;
+      const code = error instanceof ApiError ? error.reasonCode : null;
+      if (code === "suspended_turn_already_resumed") {
+        turn.error = "This turn was already resumed, here or in another tab. Reload to see where it got to.";
+      } else {
+        turn.pausedId = pauseId;
+        turn.error = failure("The turn did not resume", "It is still paused.", "Try Resume again.", error);
+      }
+    } finally {
+      turn.streaming = false;
+      streaming = false;
+      sandboxRefresh += 1;
       noteWorkingTreeMayHaveChanged();
       void scrollToEnd();
     }
@@ -2421,7 +2503,21 @@
 
             <!-- B17/C13 — as in Chat: a turn the owner stopped says so, rather
                  than simply ending early. -->
-            {#if !turn.streaming && turn.response?.status === "stopped"}
+            {#if !turn.streaming && turn.response?.status === "stopped" && turn.pausedId}
+              <!-- RU-14 — paused, not ended: Resume re-enters this same turn. -->
+              <p class="stopped-line" role="status">
+                Paused at a safe boundary — nothing is running. Resume carries on in this turn, with
+                everything it has done so far.
+              </p>
+              <div class="continue-row">
+                <button
+                  type="button"
+                  class="btn btn-primary btn-sm"
+                  disabled={streaming}
+                  onclick={() => void resumePausedTurn(turn)}
+                ><Icon name="play" size="sm" /> Resume</button>
+              </div>
+            {:else if !turn.streaming && turn.response?.status === "stopped"}
               <p class="stopped-line" role="status">
                 Stopped at your request — this turn ended at a safe boundary and kept what it had
                 already done.
@@ -2553,6 +2649,8 @@
           </div>
         </article>
       {/each}
+
+      {#if pauseNotice}<p class="line-notice" role="status">{pauseNotice}</p>{/if}
 
       {#if review.approvals.length > 0}
         <section class="decisions" aria-labelledby="build-decisions">
@@ -2907,6 +3005,7 @@
                  never promise more than the turn will do. While a turn runs it
                  is Stop safely, or Queue once a follow-up is typed. -->
             <RunSendButton
+              pausable
               {streaming}
               hasText={draft.text.trim() !== ""}
               control={runningTurn}
@@ -3479,6 +3578,7 @@
     font-size: var(--text-sm);
     color: var(--text-2);
   }
+  .continue-row { margin-top: var(--space-1); }
   .project-boundary {
     margin: 0.35rem 0 0;
     font-size: var(--text-xs);

@@ -9,6 +9,38 @@ export const setupDialog = $state<{
   returnFocus: HTMLElement | null;
 }>({ open: false, profile: null, readiness: null, returnFocus: null });
 
+/**
+ * What an owner-triggered check found for one exact `(profile, model)` pair.
+ *
+ * The models list only carries observations for its own quick list, so a pair
+ * outside it read as unchecked even after the dialog had just checked it — and
+ * a held message never went (the dialog said *ready*, Send asked again). The
+ * server still re-checks the pair before it admits the turn; this only stops
+ * the browser contradicting the answer it was just given.
+ */
+const checkedPairs = $state<Record<string, ModelReadinessView>>({});
+
+function pairKey(profileId: string, model: string): string {
+  return `${profileId}\u0000${model}`;
+}
+
+export function rememberCheckedReadiness(view: ModelReadinessView | null): void {
+  if (view === null || !view.profile_id || !view.model) return;
+  checkedPairs[pairKey(view.profile_id, view.model)] = view;
+}
+
+export function checkedReadiness(profileId: string, model: string): ModelReadinessView | null {
+  const view = checkedPairs[pairKey(profileId, model)];
+  if (view === undefined) return null;
+  const expires = view.expires_at ? Date.parse(view.expires_at) : Number.NaN;
+  if (!Number.isNaN(expires) && expires <= Date.now()) return null;
+  return view;
+}
+
+function forgetCheckedReadiness(): void {
+  for (const key of Object.keys(checkedPairs)) delete checkedPairs[key];
+}
+
 export function readinessForProfile(profile: ModelProfile): ModelReadinessView {
   return {
     owner_principal_id: "",
@@ -98,7 +130,19 @@ export function readinessForSelection(
   profile: ModelProfile | null,
   reachable = 0,
 ): ModelReadinessView {
-  if (profile) return readinessForProfile(profile);
+  if (profile) {
+    const described = readinessForProfile(profile);
+    if (described.ready) return described;
+    // A model reached through Search all models is described as "checked when
+    // you send" until it is in the quick list. The dialog's **Check again**
+    // proves the exact pair, so the composer takes that answer instead of
+    // asking again for a model the owner was just told is ready.
+    const checked = checkedReadiness(profile.profile_id, profile.model);
+    if (checked !== null && checked.ready) {
+      return { ...checked, evidence: { ...described.evidence, ...checked.evidence } };
+    }
+    return described;
+  }
   return {
     owner_principal_id: "", profile_id: "", model: "", endpoint_fingerprint: "",
     state: "not_configured", checked_at: null, expires_at: null,
@@ -270,6 +314,7 @@ export function closeModelSetup(): void {
 }
 
 export function resetModelSetup(): void {
+  forgetCheckedReadiness();
   setupDialog.open = false;
   setupDialog.profile = null;
   setupDialog.readiness = null;
@@ -285,6 +330,7 @@ export async function refreshModelReadiness(
   if (!profileId || !model) return null;
   const readiness = await api.checkModelReadiness(profileId, model);
   setupDialog.readiness = readiness;
+  rememberCheckedReadiness(readiness);
   await refreshModels();
   return readiness;
 }

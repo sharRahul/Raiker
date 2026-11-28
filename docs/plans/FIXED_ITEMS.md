@@ -1,5 +1,62 @@
 # Fixed items
 
+## FIXED-1603 — Every new chat said it was not moved into a project that did not exist
+
+**Severity: Medium. Area: Chat / projects. Status: Fixed 2026-11-28.**
+Found on the RU-14 Windows run. Each new conversation ended with *This chat was
+not moved (HTTP 403, unknown_project:proj_…)*. The shared Work project
+(`raiker.build.project` in browser storage) still named a project from an
+earlier workspace served at the same address, and Chat filed the first chat
+under it without checking — although the shared value is documented as a
+starting point that every surface re-resolves against the owner's projects.
+Chat now checks the id against the owner's projects (reading the list if it is
+not loaded) before filing. An id the instance does not have files the chat
+nowhere, says nothing, and is cleared from storage; an unreadable list still
+leaves the decision to the server. Evidence: `ChatView.test.ts` (*files a new
+chat nowhere when the shared project is not one of the owner's*); live on
+Windows with the stale id planted.
+
+## FIXED-1602 — A resumed turn showed only the sources found before the pause
+
+**Severity: Low. Area: Chat (RU-14). Status: Fixed 2026-11-28.**
+Resuming a paused turn streamed the rest of the work, but the turn's source
+chips and *N calls · N sources* kept what had been found before the pause
+(*8 calls · 1 source*) until the page was reloaded. The resume path never read
+the turn's sources again; the approval-resume path did. Resume now refreshes the
+conversation's sources and attachment chips when the turn finishes. Evidence:
+`ChatView.continuation.test.ts` (*shows the sources the resumed leg found
+without a reload*); live on Windows, six of six sources after Resume.
+
+## FIXED-1601 — A model the dialog called ready still could not be sent to
+
+**Severity: Medium. Area: Chat / Build / models. Status: Fixed 2026-11-28.**
+A model reached through **Search all models** is outside the quick list, so the
+composer described it as *Checked when you send*; for a local runtime with no
+saved connection that blocks Send and opens *Set up a model to continue*.
+**Check again** in that dialog checked the exact pair and answered *This model
+is ready*, but nothing kept that answer: Send asked again, and a message held
+with *Your message will send as soon as a model is ready* never went. The
+result of a dialog check is now remembered for its exact profile and model
+until the observation expires, and the composer uses it for that pair only; the
+server still re-checks the pair before it admits the turn. Evidence:
+`modelReadinessGating.test.ts` (*a pair the dialog just checked*); live on
+Windows, a held message to Gemma 3 1B sent itself after **Check again**.
+
+## FIXED-1600 — Chat and Build froze after a conversation loaded into them
+
+**Severity: High. Area: Chat / Build. Status: Fixed 2026-11-28.**
+After a conversation's history loaded into a Chat that had already shown a
+turn (the route gained the conversation's id, for example), the transcript
+stopped updating and **Send** did nothing until a reload; the console showed
+Svelte's `each_key_duplicate`. Restored turns were numbered from the running
+counter and the counter was then reset to the number of turns, so the next turn
+sent took an id a restored turn already held. Restored turns are now numbered
+from 1 and the counter continues after them. Build had the same numbering and
+is fixed the same way. Evidence: `ChatView.test.ts` (*keeps sending after
+history loads into a Chat that already showed turns*), `BuildView.test.ts`
+(*keeps sending after a stored conversation loads into a Build with turns*);
+both failed with `each_key_duplicate` before the change.
+
 ## FIXED-1599 — Pause could not interrupt a running turn
 
 **Severity: High. Area: Chat / runtime (RU-14). Status: Fixed 2026-11-28.**
@@ -2647,6 +2704,10 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 
 | ID | Severity | Area | Status |
 |---|---|---|---|
+| [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
+| [FIXED-1602](#fixed-1602--a-resumed-turn-showed-only-the-sources-found-before-the-pause) | Low | Chat (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1601](#fixed-1601--a-model-the-dialog-called-ready-still-could-not-be-sent-to) | Medium | Chat / Build / models | Fixed 2026-11-28 |
+| [FIXED-1600](#fixed-1600--chat-and-build-froze-after-a-conversation-loaded-into-them) | High | Chat / Build | Fixed 2026-11-28 |
 | [FIXED-1599](#fixed-1599--pause-could-not-interrupt-a-running-turn) | High | Chat / runtime (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1598](#fixed-1598--ci-failed-on-a-restart-test-that-faked-an-unsupported-manager) | Low | CI / host lifecycle | Fixed 2026-11-28 |
 | [FIXED-1597](#fixed-1597--raiker-could-not-be-moved-to-another-machine) | High | Backups / first run | Fixed 2026-11-28 |

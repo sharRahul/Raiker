@@ -1126,8 +1126,13 @@
       conversationProfile = profileFromSession(id, detail.session?.conversation_profile, saveProfile);
       const parked = parkedByTurn(detail);
       earlierShown = 0;
+      // Number the restored turns from 1, so the next turn sent continues
+      // after them. Resetting nextId *after* the map handed the next sent turn
+      // an id a restored turn already held whenever this Chat had shown turns
+      // before the load — a duplicate key that stopped the transcript drawing
+      // and left Send dead until a reload.
+      nextId = 1;
       turns = detail.turns.map((t) => restoredTurn(t, id, parked.get(t.turn_id)));
-      nextId = turns.length + 1;
       // FIXED-1427 — the transcript is on screen now. The reads below fill in
       // chips, sources and recall; holding the loading line through them left
       // "Loading conversation…" above a conversation that had already drawn.
@@ -2027,7 +2032,30 @@
     if (sessionId === null || pendingProjectId === null) return;
     const target = pendingProjectId;
     pendingProjectId = null;
+    // The shared Work project is a starting point, not an authority: it is
+    // re-resolved against the owner's real projects first. An id this
+    // instance does not have — kept in the browser from another workspace, or
+    // a project since deleted — files the chat nowhere, quietly, instead of
+    // failing the move and saying so under every new conversation.
+    if (!(await isOwnersProject(target))) {
+      projectId = "";
+      if (workProject() === target) setWorkProject("");
+      return;
+    }
     await moveSession(target);
+  }
+
+  async function isOwnersProject(target: string): Promise<boolean> {
+    let known = projects?.projects;
+    if (known === undefined) {
+      try {
+        known = (await api.projects()).projects;
+      } catch {
+        // Unreadable list: try the move, which the server judges on its own.
+        return true;
+      }
+    }
+    return known.some((project) => project.project_id === target);
   }
 
   async function moveSession(target: string | null) {
@@ -2188,6 +2216,10 @@
           turn.response = event.response;
           turn.resumeState = null;
           turn.resumeNote = null;
+          // The resumed leg reads its own sources; without this the turn kept
+          // showing only what it had found before the pause until a reload.
+          void restoreAttachmentChips(event.response.session_id);
+          void inspector.refreshTurnSources(event.response.session_id);
           void refreshContextUsage();
         } else if (event.kind === "error") {
           turn.error = event.text || "The resumed turn reported an error.";

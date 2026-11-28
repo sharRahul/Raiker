@@ -10,7 +10,7 @@
 // browser has nothing to block on. Every other not-ready state is a real answer
 // about the model and still blocks, because those are the ones an owner can fix.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModelReadinessView } from "./apiTypes";
+import type { ModelProfile, ModelReadinessView } from "./apiTypes";
 import {
   blocksSending,
   isChoosableModel,
@@ -18,6 +18,8 @@ import {
   isReachableProfile,
   isRevalidating,
   readinessForSelection,
+  rememberCheckedReadiness,
+  resetModelSetup,
   revalidateSelectedModel,
 } from "./modelReadiness.svelte";
 import { resetModels, selectedModelReadiness } from "./models.svelte";
@@ -215,6 +217,49 @@ describe("what the composer says when nothing is selected", () => {
   it("blocks the turn either way — this is wording, not authority", () => {
     expect(blocksSending(readinessForSelection(null, 11))).toBe(true);
     expect(blocksSending(readinessForSelection(null, 0))).toBe(true);
+  });
+});
+
+/**
+ * A model reached through Search all models reads as "checked when you send".
+ * For a local runtime that blocks, and the dialog's Check again said *ready* —
+ * yet Send kept reopening the dialog, because nothing remembered the answer.
+ */
+describe("a pair the dialog just checked", () => {
+  afterEach(() => resetModelSetup());
+
+  const searched = {
+    profile_id: "ollama-local-openai-compatible",
+    provider: "ollama",
+    model: "qwen3.5:9b",
+    selected: false,
+    ready: false,
+    readiness_state: "not_configured",
+    readiness_reason_code: "model_not_checked",
+  } as unknown as ModelProfile;
+
+  it("blocks before the check and sends after it", () => {
+    expect(blocksSending(readinessForSelection(searched))).toBe(true);
+
+    rememberCheckedReadiness(readiness({ model: "qwen3.5:9b", expires_at: "2999-01-01T00:00:00Z" }));
+
+    const view = readinessForSelection(searched);
+    expect(view.ready).toBe(true);
+    expect(blocksSending(view)).toBe(false);
+  });
+
+  it("does not lend one model's check to another", () => {
+    rememberCheckedReadiness(readiness({ model: "gemma4:12b", expires_at: "2999-01-01T00:00:00Z" }));
+    expect(blocksSending(readinessForSelection(searched))).toBe(true);
+  });
+
+  it("ignores a check that has expired or failed", () => {
+    rememberCheckedReadiness(readiness({ model: "qwen3.5:9b", expires_at: "2000-01-01T00:00:00Z" }));
+    expect(blocksSending(readinessForSelection(searched))).toBe(true);
+    rememberCheckedReadiness(
+      readiness({ model: "qwen3.5:9b", ready: false, state: "runtime_stopped", expires_at: null }),
+    );
+    expect(blocksSending(readinessForSelection(searched))).toBe(true);
   });
 });
 

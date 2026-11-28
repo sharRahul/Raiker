@@ -3498,3 +3498,38 @@ The first attempts ran the main checkout's code through the shared virtual
 environment's `raiker-web` script, which ignores the worktree; the host was
 restarted with `PYTHONPATH` set to the checkout under test.
 
+
+## Result — 2026-11-28 (RU-14 on Windows)
+
+Windows 11, the main checkout served by `raiker-web --port 8765` on a fresh
+workspace (`scripts/reset_live_workspace.py`) with a rebuilt SPA. A new account;
+Ollama on this machine, Qwen 3.5 9B for the turns (the Ollama cloud account
+answered HTTP 402, so `gpt-oss:20b-cloud` could not serve). Weather lookups
+through Open-Meteo gave each turn one tool call per city. Driven in the browser
+pane; state read from `/api/work-in-flight`, `/api/approvals` and
+`/api/sessions/{id}/paused-turns`.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-PAUSE-01 | While a turn runs | **Pause** beside **Stop safely**; disables once pressed | Pass |
+| RT-PAUSE-02 | Pause an eight-city turn after its first call | Parks after one call: *Paused at a safe boundary — nothing is running* with **Resume**; `pause_turn_…` with `tool_calls_made: 1`; no approval; nothing in flight | Pass |
+| RT-PAUSE-04 | Reload, then **Resume** | **Resume** is still offered after the reload | Pass |
+| RT-PAUSE-03 | **Resume** | Continues at the second city; *Completed · 8 steps*, eight sources, no lookup repeated; the paused record is gone | Pass |
+| RT-PAUSE-05 | Pause while the final answer streams | The answer completes; *nothing left to pause* shown; no **Resume** | Pass (the notice was seen live this time) |
+
+Found during the run and fixed the same day
+([FIXED-1600](../plans/FIXED_ITEMS.md#fixed-1600--chat-and-build-froze-after-a-conversation-loaded-into-them) to
+[FIXED-1603](../plans/FIXED_ITEMS.md#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist)):
+Chat stopped drawing and Send went dead after a conversation loaded into it
+(`each_key_duplicate`); a model chosen through **Search all models** stayed
+blocked after **Check again** said it was ready; a resumed turn showed only the
+sources found before the pause until a reload; and every new chat reported
+*This chat was not moved (HTTP 403, unknown_project…)* for a project id the
+browser had kept from an earlier workspace. Rechecked live after the fixes: a
+held message to Gemma 3 1B sent itself after **Check again**; a new chat with
+the stale id in storage was filed nowhere, silently, and the id was cleared; a
+six-city turn paused after one call and, resumed, showed all six sources
+without a reload.
+
+Not product faults: Qwen 3.5 9B often answered *Tool completed.* instead of
+the temperatures, and the Ollama cloud models need account credit.

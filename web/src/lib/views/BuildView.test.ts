@@ -1065,6 +1065,32 @@ describe("Build conversation restore", () => {
     window.location.hash = "";
   });
 
+  // A Build that had already shown a turn, then loaded a stored conversation,
+  // numbered its next turn with an id a restored turn held — a duplicate key
+  // that stopped the transcript drawing.
+  it("keeps sending after a stored conversation loads into a Build with turns", async () => {
+    stubFetch(restoreRoutes());
+    let answer = 0;
+    streamPromptMock.mockImplementation(async (_body: unknown, onEvent: (ev: StreamEvent) => void) => {
+      answer += 1;
+      onEvent({
+        kind: "final", text: "", event_type: "", payload: {},
+        response: { ...finalResponse(`Answer ${answer}.`), session_id: "sess_prior" },
+      } as StreamEvent);
+    });
+    const { rerender } = await renderBuildWithProject();
+    await fireEvent.input(await screen.findByLabelText("Describe the change"), { target: { value: "First" } });
+    await fireEvent.click(sendButton());
+    await screen.findByText("Answer 1.");
+
+    await rerender({ projects: BUILD_PROJECTS, sessionId: "sess_prior" });
+    await screen.findByText("Write the settings page");
+
+    await fireEvent.input(screen.getByLabelText("Describe the change"), { target: { value: "Second" } });
+    await fireEvent.click(sendButton());
+    expect(await screen.findByText("Answer 2.")).toBeInTheDocument();
+  });
+
   it("says so when the stored conversation cannot be read", async () => {
     stubFetch(baseRoutes({ "GET /api/sessions/sess_prior": { __status: 500 } }));
     render(BuildView, { props: { projects: BUILD_PROJECTS, sessionId: "sess_prior" } });

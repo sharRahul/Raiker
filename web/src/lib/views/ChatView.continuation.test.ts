@@ -13,12 +13,14 @@ import { resetModels } from "../models.svelte";
 
 const streamPromptMock = vi.hoisted(() => vi.fn());
 const streamResumeMock = vi.hoisted(() => vi.fn());
+const streamResumePausedMock = vi.hoisted(() => vi.fn());
 vi.mock("../api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api")>();
   return {
     ...actual,
     streamPrompt: streamPromptMock,
     streamResumeAfterApproval: streamResumeMock,
+    streamResumePausedTurn: streamResumePausedMock,
   };
 });
 
@@ -28,6 +30,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   streamPromptMock.mockReset();
   streamResumeMock.mockReset();
+  streamResumePausedMock.mockReset();
   resetModels();
 });
 
@@ -366,5 +369,58 @@ describe("ChatView — retained reasoning (BUG-215)", () => {
     await screen.findByText("Here is the plan.");
     expect(screen.queryByText(/It was not kept/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Thinking/ })).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * RU-14 — a resumed turn finds sources after the pause. The transcript kept
+ * showing only what the turn had found before it, until a reload, because the
+ * resume path never asked for the turn's sources again.
+ */
+describe("ChatView — resuming a paused turn", () => {
+  const source = (n: number, title: string) => ({
+    source_id: `s${n}`, ordinal: n, kind: "web", title, locator: "", tool_name: "weather_lookup",
+    detail: "", attachment_id: "", turn_id: "turn_p", openable: false,
+  });
+
+  it("shows the sources the resumed leg found without a reload", async () => {
+    const routes: Record<string, unknown> = baseRoutes({
+      "GET /api/sessions/sess_1": {
+        session: { session_id: "sess_1", title: "Weather" },
+        turns: [{
+          turn_id: "turn_p", session_id: "sess_1", turn_type: "prompt", status: "stopped",
+          prompt_text: "Weather for two cities", created_at: "2026-11-28T10:00:00Z",
+          completed_at: null, summary: "Paused at your request.",
+        }],
+      },
+      "GET /api/sessions/sess_1/paused-turns": {
+        session_id: "sess_1",
+        paused_turns: [{
+          pause_id: "pause_turn_p", session_id: "sess_1", turn_id: "turn_p",
+          tool_calls_made: 1, created_at: "2026-11-28T10:00:01Z",
+        }],
+      },
+      "GET /api/sessions/sess_1/sources": { session_id: "sess_1", sources: [source(1, "Weather: Lisbon")] },
+    });
+    stubFetch(routes);
+    streamResumePausedMock.mockImplementation(
+      async (_pauseId: string, onEvent: (event: StreamEvent) => void) => {
+        routes["GET /api/sessions/sess_1/sources"] = {
+          session_id: "sess_1",
+          sources: [source(1, "Weather: Lisbon"), source(2, "Weather: Dublin")],
+        };
+        onEvent({
+          kind: "final", text: "", event_type: "", payload: {},
+          response: { ...PARKED, turn_id: "turn_p", status: "completed", approval: null, message: "Both done." },
+        });
+      },
+    );
+
+    render(ChatView, { props: { sessionId: "sess_1" } });
+    await fireEvent.click(await screen.findByRole("button", { name: "Resume" }));
+
+    expect(await screen.findByText("Both done.")).toBeInTheDocument();
+    expect(await screen.findByText("Weather: Dublin")).toBeInTheDocument();
+    expect(streamResumePausedMock).toHaveBeenCalledWith("pause_turn_p", expect.any(Function));
   });
 });

@@ -398,8 +398,11 @@
     try {
       const detail = await api.session(id);
       const parked = parkedByTurn(detail);
+      // Number the restored turns from 1 so the next turn continues after
+      // them; resetting after the map reused a restored turn's id (a
+      // duplicate key that stopped the transcript drawing).
+      nextId = 1;
       turns = detail.turns.map((t) => restoredTurn(t, id, parked.get(t.turn_id)));
-      nextId = turns.length + 1;
       // FIXED-1427 — the transcript is on screen now. The reads below fill in
       // chips, sources and recall; holding the loading line through them left
       // "Loading conversation…" above a conversation that had already drawn.

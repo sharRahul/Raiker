@@ -9,7 +9,7 @@ import { stubFetch, openComposerAttach, chooseComposerTool } from "../test-helpe
 import { resetModels } from "../models.svelte";
 import { resetModelSetup, setupDialog } from "../modelReadiness.svelte";
 import { handOffToChat } from "../chatHandoff";
-import { resetWorkProject, setWorkProject } from "../workProject.svelte";
+import { resetWorkProject, setWorkProject, workProject } from "../workProject.svelte";
 import type { ProjectsList } from "../apiTypes";
 import { ApiError } from "../api";
 import * as desktopNotices from "../desktopNotice";
@@ -1017,6 +1017,56 @@ describe("ChatView streaming transcript", () => {
     expect(body.session_id).toBe("sess_hist");
   });
 
+  // A Chat that had already shown a turn, then loaded the conversation's
+  // history (the route gained the session id), numbered the next sent turn
+  // with an id a restored turn held: a duplicate key that stopped the
+  // transcript drawing and left Send dead until a reload.
+  it("keeps sending after history loads into a Chat that already showed turns", async () => {
+    const restored = (id: string, prompt: string, summary: string) => ({
+      turn_id: id,
+      session_id: "sess_dup",
+      turn_type: "prompt",
+      status: "completed",
+      prompt_text: prompt,
+      created_at: "2026-07-10T00:00:00Z",
+      completed_at: "2026-07-10T00:00:10Z",
+      summary,
+    });
+    stubFetch({
+      ...MODELS_ROUTE,
+      "GET /api/sessions/sess_dup": {
+        session: { session_id: "sess_dup", title: "Weather", status: "open", turn_count: 2 },
+        turns: [restored("turn_1", "first", "One."), restored("turn_2", "second", "Two.")],
+      },
+    });
+    let answer = 0;
+    streamPromptMock.mockImplementation(
+      async (_body: unknown, onEvent: (ev: StreamEvent) => void) => {
+        answer += 1;
+        onEvent({
+          kind: "final",
+          text: "",
+          event_type: "",
+          payload: {},
+          response: { ...finalResponse(`Answer ${answer}.`), session_id: "sess_dup" },
+        } as StreamEvent);
+      },
+    );
+    const { rerender } = render(ChatView, { props: { sessionId: null } });
+    const box = screen.getByRole("textbox", { name: /prompt/i });
+    await fireEvent.input(box, { target: { value: "first" } });
+    await fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByText("Answer 1.");
+
+    await rerender({ sessionId: "sess_dup" });
+    await screen.findByText("Two.");
+
+    await fireEvent.input(box, { target: { value: "third" } });
+    await fireEvent.keyDown(box, { key: "Enter" });
+    expect(await screen.findByText("Answer 2.")).toBeInTheDocument();
+    expect(screen.getByText("third")).toBeInTheDocument();
+  });
+
   // Backlog #25 — a reopened transcript showed the answer and nothing about how
   // it was reached: the tool rows only ever existed on the stream the turn was
   // watched on. The server now rebuilds them from the durable record, in the
@@ -1526,6 +1576,32 @@ describe("ChatView top strip (QUI-C01)", () => {
     resetWorkProject();
     render(ChatView, { props: { projects: PROJECTS } });
     expect(screen.queryByRole("link", { name: "Landing page" })).toBeNull();
+  });
+
+  // A project id this instance does not have — kept by the browser from another
+  // workspace on the same address, or a project since deleted — failed the
+  // move under every new chat ("This chat was not moved (HTTP 403,
+  // unknown_project…)"). It is re-resolved first and dropped quietly.
+  it("files a new chat nowhere when the shared project is not one of the owner's", async () => {
+    const fetchMock = stubFetch({
+      ...MODELS_ROUTE,
+      "PUT /api/sessions/sess_1/project": { __status: 403, detail: { reason_code: "unknown_project:proj_gone" } },
+    });
+    streamPromptMock.mockImplementation(async (_body: unknown, onEvent: (event: StreamEvent) => void) => {
+      onEvent({ kind: "final", text: "", event_type: "", payload: {}, response: finalResponse("Done.") });
+    });
+    setWorkProject("proj_gone");
+    render(ChatView, { props: { projects: PROJECTS } });
+    const box = await screen.findByPlaceholderText("What would you like Raiker to do?");
+    await fireEvent.input(box, { target: { value: "Say done" } });
+    await fireEvent.keyDown(box, { key: "Enter" });
+    await screen.findByText("Done.");
+
+    await waitFor(() => expect(workProject()).toBe(""));
+    const moves = fetchMock.mock.calls.filter(([url, init]) =>
+      String(url).includes("/project") && (init as RequestInit | undefined)?.method === "PUT");
+    expect(moves).toEqual([]);
+    expect(screen.queryByText(/This chat was not moved/)).toBeNull();
   });
 
   it("finds words in this conversation and steps through the matches", async () => {

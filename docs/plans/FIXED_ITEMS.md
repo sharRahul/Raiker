@@ -1,5 +1,21 @@
 # Fixed items
 
+## FIXED-1610 — Pausing a goal let its running step finish
+
+**Severity: Medium. Area: Goals / scheduler (RU-14). Status: Fixed 2026-11-28.**
+Pause on a goal parked only steps not yet started; a step already running
+finished its whole turn, including any long command. Pause now asks a running
+step's turn to park at its next safe boundary and freezes a command it is
+running (FIXED-1608, FIXED-1609). The scheduler records a step whose turn
+parked as **paused**, not failed. Goal **Resume** thaws a command still frozen
+and withdraws the pause, or releases the parked turn, which the scheduler's
+continuation pass picks up as the same turn rather than running the step again.
+A step that pauses again after resuming parks again.
+Evidence: `tests/test_goal_step_pause.py` (the step's turn control and its frozen
+command, Resume before parking, park → paused → Resume → continued once and
+never resubmitted, and a second pause). Not yet seen live: see RU-14 in
+[TO_BE_FIXED](TO_BE_FIXED.md#open-ru-qualification--review-2026-11-28).
+
 ## FIXED-1609 — Pause waited for a running command to finish
 
 **Severity: Medium. Area: Chat / Build / commands (RU-14). Status: Fixed 2026-11-28.**
@@ -2793,6 +2809,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1610](#fixed-1610--pausing-a-goal-let-its-running-step-finish) | Medium | Goals / scheduler (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1609](#fixed-1609--pause-waited-for-a-running-command-to-finish) | Medium | Chat / Build / commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1608](#fixed-1608--a-running-command-could-not-be-frozen-only-stopped) | Medium | Commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1607](#fixed-1607--raiker-doctor-checked-the-terminals-folder-not-raikers-data) | Low | Health / CLI (RU-08) | Fixed 2026-11-28 |

@@ -466,10 +466,12 @@ class GoalCoordinator:
         * **Stop** goes through the task's own interrupt path, with its cascade,
           so a step's delegated work stops too and nothing is claimed after.
         * **Pause** parks step tasks that are filed but not yet claimed. A run
-          already in flight finishes its current turn — pausing a goal starts
-          nothing new, it does not abandon a turn half way (Stop does that).
-        * **Resume** makes those parked tasks due again, atomically on their
-          status, so two presses run each once.
+          already in flight parks at its next safe boundary as a paused turn,
+          and a command it is running is frozen (RU-14); nothing is abandoned
+          half way (Stop does that).
+        * **Resume** makes parked tasks due again, atomically on their status,
+          so two presses run each once; a step whose turn parked continues
+          that same turn, and a frozen command is thawed.
         """
         from raiker.contracts.models import InterruptAction
         from raiker.events.writer import EventLogWriter
@@ -495,9 +497,33 @@ class GoalCoordinator:
                         "WHERE task_id = ? AND status = 'queued'",
                         ("Paused with its goal", utc_now(), task.task_id),
                     ).rowcount
+            elif action_type == "pause" and task.status in {"running", "continuing"}:
+                # RU-14 — a step in flight parks at its next safe boundary, as
+                # Chat's Pause does, and a command it is running freezes now.
+                self.store.request_turn_pause(task.run_session_id, owner)
+                self._commands().freeze_session(task.run_session_id)
+                reached += 1
+            elif action_type == "resume" and task.status in {"running", "continuing"}:
+                # Resumed before the step parked: its command continues and the
+                # pending pause is withdrawn.
+                self._commands().thaw_session(task.run_session_id)
+                self.store.clear_turn_pause(task.run_session_id, owner)
+                reached += 1
             elif action_type == "resume" and task.status == "paused":
-                reached += int(self.store.resume_paused_routine(task.task_id))
+                parked = self.store.list_paused_turns(owner, session_id=task.run_session_id)
+                if parked:
+                    # The step's own turn continues — released here, picked up
+                    # by the scheduler's continuation pass — never rerun.
+                    for row in parked:
+                        reached += int(self.store.release_paused_turn(str(row["pause_id"]), owner))
+                else:
+                    reached += int(self.store.resume_paused_routine(task.task_id))
         return reached
+
+    def _commands(self) -> Any:
+        from raiker.execution.commands.service import CommandService
+
+        return CommandService.for_workspace(self.workspace_root)
 
     # ── the pass ─────────────────────────────────────────────────────────
 

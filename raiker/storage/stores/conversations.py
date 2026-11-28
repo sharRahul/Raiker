@@ -1703,6 +1703,30 @@ class ConversationStore:
         query += " ORDER BY created_at ASC"
         return [dict(row) for row in self._rows(query, params)]
 
+    def suspended_pause(self: SQLiteStore, turn_id: str) -> dict[str, Any] | None:
+        """The still-parked pause record of one turn, if it parked (RU-14)."""
+        row = self._row(
+            "SELECT approval_id AS pause_id, session_id, principal_id, outcome_json "
+            "FROM suspended_turns WHERE approval_id = ? AND status = 'suspended'",
+            (f"{PAUSE_ID_PREFIX}{turn_id}",),
+        )
+        return dict(row) if row else None
+
+    def list_released_paused_turns(
+        self: SQLiteStore, principal_id: str, session_id: str
+    ) -> list[dict[str, Any]]:
+        """Paused turns of a conversation the owner has released to continue (RU-14)."""
+        return [
+            dict(row)
+            for row in self._rows(
+                "SELECT approval_id AS pause_id, turn_id FROM suspended_turns "
+                "WHERE principal_id = ? AND session_id = ? AND status = 'suspended' "
+                "AND outcome_json IS NOT NULL AND approval_id LIKE 'pause\\_%' ESCAPE '\\' "
+                "ORDER BY created_at ASC",
+                (principal_id, session_id),
+            )
+        ]
+
     def release_paused_turn(self: SQLiteStore, pause_id: str, principal_id: str) -> bool:
         """Mark a paused turn as the owner's to resume; it has no approval to wait on."""
         if not pause_id.startswith(PAUSE_ID_PREFIX):

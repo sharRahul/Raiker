@@ -240,7 +240,56 @@ class TaskScheduler:
         resumed = 0
         for task in self.store.list_tasks(status="waiting_for_approval"):
             resumed += await self._resume_task(task)
+        for task in self.store.list_tasks(status="paused"):
+            resumed += await self._resume_paused_step(task)
         return resumed
+
+    async def _resume_paused_step(self, task: TaskRecord) -> int:
+        """RU-14 — continue a step whose turn the owner paused and then released."""
+        principal_id = task.session_id.removeprefix("sess_inbox_")
+        if principal_id == task.session_id:
+            return 0
+        resumed = 0
+        manager = TaskManager(self.store, EventLogWriter(self.store))
+        for turn in self.store.list_released_paused_turns(principal_id, task.run_session_id):
+            pause_id = str(turn["pause_id"])
+            if not self.store.continue_paused_task(task.task_id, "Continuing where it paused"):
+                break
+            try:
+                response = await AgentGateway(
+                    self.workspace_root, principal_id=principal_id
+                ).aresume_after_approval(pause_id)
+            except TurnSuspensionError as error:
+                manager.report_resume_blocked(task.task_id, _resume_block_reason(str(error)))
+                continue
+            except Exception as error:  # noqa: BLE001 - never take the scheduler loop down
+                manager.report_resume_blocked(
+                    task.task_id,
+                    f"Continuing this run failed: {type(error).__name__}. You can run it again.",
+                )
+                continue
+            resumed += 1
+            self._settle_turn(
+                manager, task.task_id, str(turn["turn_id"]), response.status, response.message
+            )
+        return resumed
+
+    def _settle_turn(
+        self,
+        manager: TaskManager,
+        task_id: str,
+        turn_id: str,
+        status: str,
+        message: str,
+        *,
+        claim: int | None = None,
+    ) -> bool:
+        """Park a step whose turn paused; otherwise land its outcome. True when parked."""
+        if status == "stopped" and self.store.suspended_pause(turn_id) is not None:
+            self.store.park_task_for_pause(task_id, "Paused with its goal at a safe boundary")
+            return True
+        self._land_outcome(manager, task_id, status, message, claim=claim)
+        return False
 
     async def resume_task(self, task_id: str, owner_principal_id: str) -> TaskResumed:
         """Continue one parked task on the owner's explicit request (the retry).
@@ -751,8 +800,8 @@ class TaskScheduler:
         # slot whatever one cycle did, so the summary says which it was —
         # otherwise a cycle that never ran reads exactly like one that
         # succeeded.
-        self._land_outcome(
-            manager, task.task_id, response.status, response.message,
+        self._settle_turn(
+            manager, task.task_id, turn_id, response.status, response.message,
             claim=task.claim_generation,
         )
         if response.status == "completed":

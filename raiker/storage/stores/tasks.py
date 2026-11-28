@@ -377,6 +377,25 @@ class TaskStore:
         now = utc_now()
         self._update_task(task_id, status="cancelled", completed_at=now, summary=reason)
 
+    def park_task_for_pause(self: SQLiteStore, task_id: str, current_step: str) -> None:
+        """A step's turn paused at a safe boundary: the task waits, unfinished (RU-14)."""
+        self._execute(
+            "UPDATE tasks SET status = 'paused', current_step = ?, updated_at = ? "
+            "WHERE task_id = ? AND status IN ('running', 'continuing')",
+            (current_step, utc_now(), task_id),
+        )
+
+    def continue_paused_task(self: SQLiteStore, task_id: str, current_step: str) -> bool:
+        """Claim a paused step for its continuation; False when it is no longer paused."""
+        return (
+            self._execute(
+                "UPDATE tasks SET status = 'continuing', current_step = ?, updated_at = ? "
+                "WHERE task_id = ? AND status = 'paused'",
+                (current_step, utc_now(), task_id),
+            )
+            == 1
+        )
+
     def resume_task_after_approval(self: SQLiteStore, task_id: str, current_step: str) -> None:
         """Move a parked task back to running as its continuation starts (BUG-25).
 

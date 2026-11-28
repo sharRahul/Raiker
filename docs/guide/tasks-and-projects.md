@@ -645,9 +645,11 @@ of finished steps; Raiker does not estimate a percentage.
 * **Completed** means every required criterion has evidence. Steps that
   finished with a *You confirm it* criterion still open read **Partly done**
   until you confirm it.
-* **Pause** starts nothing new and parks steps not yet started; a step already
-  running finishes its current turn. **Resume** rechecks the profile, your
-  models and the budget first.
+* **Pause** starts nothing new and parks steps not yet started. A step already
+  running parks after the step it is on, as Chat's Pause does, and a command
+  it is running — a test suite, a build — is frozen at once. **Resume**
+  rechecks the profile, your models and the budget first, then continues the
+  parked step's own turn from where it stopped; it is not run again.
 * **Stop** stops every step and what it delegated, and says how many steps
   had finished.
 * A goal pauses on its own when its budget runs out or Settings changes its

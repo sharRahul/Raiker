@@ -38,6 +38,7 @@ export type IconName =
   | "settings"
   | "shield"
   | "stop"
+  | "pause"
   | "sun"
   | "moon"
   | "system"
@@ -156,6 +157,7 @@ export const ICON_PATHS: Record<IconName, string[]> = {
   ],
   shield: ["M12 3l7 3v5.5c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V6l7-3Z"],
   stop: ["M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z", "M9.5 9.5h5v5h-5Z"],
+  pause: ["M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18Z", "M10 9v6", "M14 9v6"],
   sun: [
     "M12 8.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z",
     "M12 2.5v2",

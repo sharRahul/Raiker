@@ -19,6 +19,7 @@
     icon = "arrow-up",
     disabled = false,
     title,
+    pausable = false,
   }: {
     streaming: boolean;
     hasText: boolean;
@@ -29,12 +30,29 @@
     /** Whether Send is unavailable at rest. Ignored while a turn runs. */
     disabled?: boolean;
     title?: string;
+    /** RU-14 — offer Pause beside Stop; only where the view can show Resume. */
+    pausable?: boolean;
   } = $props();
 
   const mode = $derived(!streaming ? "send" : hasText ? "queue" : "stop");
 </script>
 
 {#if mode === "stop"}
+  {#if pausable}
+  <!-- RU-14 — Pause parks the turn at its next safe boundary; Resume on the
+       turn continues it. Quieter than Stop: it ends nothing. -->
+  <button
+    type="button"
+    class="btn btn-ghost send run-pause"
+    data-mode="pause"
+    onclick={() => void control.pause()}
+    disabled={!control.ready || control.busy || control.stopping || control.pausing}
+    title="Parks the turn after the step it is on; Resume continues the same turn"
+  >
+    <Icon name="pause" size="sm" />
+    <span class="send-label">{control.pausing ? "Pausing…" : "Pause"}</span>
+  </button>
+  {/if}
   <button
     type="button"
     class="btn btn-danger send run-stop"
@@ -65,12 +83,12 @@
 {/if}
 
 <style>
-  .run-stop, .run-queue { animation: morph 160ms ease-out 1; }
+  .run-stop, .run-queue, .run-pause { animation: morph 160ms ease-out 1; }
   @keyframes morph {
     from { transform: scale(0.92); opacity: 0.6; }
     to { transform: scale(1); opacity: 1; }
   }
   @media (prefers-reduced-motion: reduce) {
-    .run-stop, .run-queue { animation: none; }
+    .run-stop, .run-queue, .run-pause { animation: none; }
   }
 </style>

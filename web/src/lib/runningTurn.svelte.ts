@@ -51,6 +51,8 @@ export const CONTINUE_PROMPT =
 export class RunningTurn {
   sessionId = $state<string | null>(null);
   stopping = $state(false);
+  /** RU-14 — a pause was accepted; the turn parks at its next safe boundary. */
+  pausing = $state(false);
   busy = $state(false);
   error = $state<string | null>(null);
   followUps = $state<FollowUp[]>([]);
@@ -65,6 +67,7 @@ export class RunningTurn {
   begin(now: number = Date.now()): void {
     this.followUps = [];
     this.stopping = false;
+    this.pausing = false;
     this.error = null;
     this.startedAt = now;
   }
@@ -76,6 +79,7 @@ export class RunningTurn {
       .map((item) => (item.state === "queued" || item.state === "pending" ? { ...item, state: "unread" as const } : item));
     this.startedAt = null;
     this.stopping = false;
+    this.pausing = false;
   }
 
   /** Mark follow-ups read, oldest first, as far as the stream says. */
@@ -106,6 +110,29 @@ export class RunningTurn {
       this.stopping = true;
     } catch (e) {
       this.error = failure("Stop was not sent", "The turn is still running.", "Try Stop safely again, or use STOP in the top bar.", e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * RU-14 — park the running turn at its next safe boundary. The answer
+   * streaming now and the tools it asked for finish first; **Resume** on the
+   * turn continues the same turn, with its history, later.
+   */
+  async pause(): Promise<void> {
+    if (!this.ready || this.busy || this.stopping || this.pausing) return;
+    this.busy = true;
+    this.error = null;
+    try {
+      await api.interrupt({
+        session_id: this.sessionId as string,
+        action_type: "pause",
+        reason: "user paused this turn (composer)",
+      });
+      this.pausing = true;
+    } catch (e) {
+      this.error = failure("Pause was not sent", "The turn is still running.", "Try Pause again, or Stop safely.", e);
     } finally {
       this.busy = false;
     }

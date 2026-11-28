@@ -135,6 +135,13 @@ Send changes in place while the turn runs:
 
 - With the prompt empty it is **Stop safely**. This asks the turn to end at its
   next safe boundary and keep what it has done.
+- Beside it, **Pause** parks the turn instead of ending it. The answer being
+  written and the tools it asked for finish first; the turn then waits, with
+  nothing running, under *Paused at a safe boundary*. **Resume** carries on in
+  the same turn with everything it has done, after checking again that its
+  permissions and spending limits still allow it. A paused turn stays paused
+  if you close the tab or reload. If the turn is already writing its last
+  answer, there is nothing left to pause and Chat says so.
 - Once you type, it is **Queue**, and the send key does the same. Your words are
   queued for the running turn and arrive at its next safe boundary as your own
   message. They grant nothing.

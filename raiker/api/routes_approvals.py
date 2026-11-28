@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 
 from raiker.api.auth import AuthMiddleware
 from raiker.api.dependencies import authenticate as _auth
-from raiker.api.dependencies import refusal
+from raiker.api.dependencies import refusal, require_human
 from raiker.api.dependencies import workspace_root as _ws
 from raiker.api.routes_prompts import _record_generated_file_attachments_for_turn, _sse
 from raiker.api.schemas import (
@@ -26,6 +26,7 @@ from raiker.api.wire.approvals import (
     ApprovalSendUndone,
     CriticalApprovalResolved,
     OwnerQuestionAnswered,
+    PausedTurns,
     ResumableTurns,
     ResumeHandle,
 )
@@ -899,6 +900,58 @@ async def stream_resume_after_approval(
     gateway = AgentGateway(_ws(request), principal_id=session.principal_id)
     try:
         stream = gateway.astream_resume_after_approval(approval_id)
+        first = await stream.__anext__()
+    except TurnSuspensionError as exc:
+        raise _resume_error(exc) from exc
+    except StopAsyncIteration:
+        raise refusal(status.HTTP_409_CONFLICT, "suspended_turn_produced_no_events") from None
+
+    async def gen() -> AsyncIterator[str]:
+        yield _sse(first)
+        async for event in stream:
+            yield _sse(event)
+
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+@router.get("/api/sessions/{session_id}/paused-turns")
+async def list_paused_turns(
+    session_id: str,
+    request: Request,
+    _auth_data: tuple[ApiSession, Principal] = Depends(_auth),
+) -> dict[str, Any]:
+    """Turns in this conversation the owner paused and has not resumed (RU-14)."""
+    session, _principal = _auth_data
+    store = SQLiteStore(_ws(request))
+    rows = store.list_paused_turns(session.principal_id, session_id=session_id)
+    answer: PausedTurns = {
+        "session_id": session_id,
+        "paused_turns": [
+            {
+                "pause_id": str(row["pause_id"]),
+                "session_id": str(row["session_id"]),
+                "turn_id": str(row["turn_id"]),
+                "tool_calls_made": int(row.get("tool_calls_made") or 0),
+                "created_at": str(row.get("created_at") or ""),
+            }
+            for row in rows
+        ],
+    }
+    return serialize_dto(answer)
+
+
+@router.post("/api/paused-turns/{pause_id}/resume/stream")
+async def stream_resume_paused_turn(
+    pause_id: str,
+    request: Request,
+    _auth_data: tuple[ApiSession, Principal] = Depends(_auth),
+) -> StreamingResponse:
+    """Resume a paused turn and stream its continuation (RU-14)."""
+    session, principal = _auth_data
+    require_human(principal)
+    gateway = AgentGateway(_ws(request), principal_id=session.principal_id)
+    try:
+        stream = gateway.astream_resume_paused_turn(pause_id)
         first = await stream.__anext__()
     except TurnSuspensionError as exc:
         raise _resume_error(exc) from exc

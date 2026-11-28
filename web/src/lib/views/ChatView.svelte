@@ -30,7 +30,7 @@
   import ExportConversationDialog from "../components/ExportConversationDialog.svelte";
   import ConversationIncognito from "../components/ConversationIncognito.svelte";
   import { densityGap, workSurface } from "../workSurface";
-  import { api, ApiError, streamPrompt, streamResumeAfterApproval } from "../api";
+  import { api, ApiError, streamPrompt, streamResumeAfterApproval, streamResumePausedTurn } from "../api";
   import { contract, type PersonaView } from "../generated/apiContract";
   import { goalTitle, requestGoalDraft } from "../goalHandoff";
   import { ComposerLookups } from "../composerLookups.svelte";
@@ -170,6 +170,9 @@
     //   "elsewhere" — another tab won the race and is streaming the continuation
     resumeState?: "waiting" | "continuing" | "elsewhere" | null;
     resumeNote?: string | null;
+    // RU-14 — the turn was paused at a safe boundary and can be resumed as
+    // the same turn; the id is the parked turn's, from `turn_paused`.
+    pausedId?: string | null;
     // BUG-215 — a re-opened turn rebuilds from stored rows, not from the stream
     // it was watched on, so its working has to come from the record or be
     // accounted for. `retainedReasoning` is the kept text; `reasoningChars` is
@@ -509,6 +512,12 @@
     if (now && !turnWasRunning) runningTurn.begin();
     if (!now && turnWasRunning) {
       runningTurn.observe(runningEvents);
+      // RU-14 — a pause that arrived while the last answer was being written
+      // had no boundary left to park at; say so rather than leave it unexplained.
+      const last = turns[turns.length - 1];
+      if (runningTurn.pausing && last !== undefined && !last.pausedId) {
+        exportNotice = "The turn finished before its next safe boundary, so there was nothing left to pause.";
+      }
       runningTurn.end();
     }
     turnWasRunning = now;
@@ -1123,6 +1132,7 @@
       // chips, sources and recall; holding the loading line through them left
       // "Loading conversation…" above a conversation that had already drawn.
       historyLoading = false;
+      void restorePausedTurns(id);
       await restoreAttachmentChips(id);
       await inspector.refreshTurnSources(id);
       await recall.refresh(id);
@@ -1403,6 +1413,9 @@
             turn.events = [...turn.events, event];
           } else {
             turn.events = [...turn.events, event];
+            if (event.kind === "lifecycle" && event.event_type === "turn_paused") {
+              turn.pausedId = String(event.payload.pause_id ?? "") || null;
+            }
             const streamed = planFromEvent(event);
             if (streamed !== null) plan = streamed;
           }
@@ -2142,6 +2155,67 @@
     }
   }
 
+  /** RU-14 — a reopened conversation learns which of its turns are paused. */
+  async function restorePausedTurns(id: string) {
+    try {
+      const { paused_turns } = await api.pausedTurns(id);
+      if (sessionId !== id) return;
+      for (const row of paused_turns) {
+        const turn = turns.find((candidate) => candidate.response?.turn_id === row.turn_id);
+        if (turn !== undefined) turn.pausedId = row.pause_id;
+      }
+    } catch {
+      // A paused turn that cannot be listed still reads as stopped, with
+      // Continue from last step; nothing is lost.
+    }
+  }
+
+  /** RU-14 — continue a paused turn as the same turn, in its own row. */
+  async function resumePausedTurn(turn: ChatTurn) {
+    const pauseId = turn.pausedId;
+    if (!pauseId || streaming || turn.streaming) return;
+    turn.pausedId = null;
+    turn.resumeState = "continuing";
+    turn.resumeNote = "Resuming…";
+    turn.streaming = true;
+    turn.error = null;
+    streaming = true;
+    runningTurn.sessionId = sessionId;
+    void scrollToEnd(true);
+    try {
+      await streamResumePausedTurn(pauseId, (event) => {
+        if (event.kind === "final" && event.response !== null) {
+          turn.response = event.response;
+          turn.resumeState = null;
+          turn.resumeNote = null;
+          void refreshContextUsage();
+        } else if (event.kind === "error") {
+          turn.error = event.text || "The resumed turn reported an error.";
+        } else {
+          turn.events = [...turn.events, event];
+          if (event.kind === "lifecycle" && event.event_type === "turn_paused") {
+            turn.pausedId = String(event.payload.pause_id ?? "") || null;
+          }
+        }
+        void scrollToEnd();
+      });
+    } catch (error) {
+      turn.resumeState = null;
+      turn.resumeNote = null;
+      const code = error instanceof ApiError ? error.reasonCode : null;
+      if (code === "suspended_turn_already_resumed") {
+        turn.error = "This turn was already resumed, here or in another tab. Reload to see where it got to.";
+      } else {
+        turn.pausedId = pauseId;
+        turn.error = failure("The turn did not resume", "It is still paused.", "Try Resume again.", error);
+      }
+    } finally {
+      turn.streaming = false;
+      streaming = false;
+      void scrollToEnd();
+    }
+  }
+
   /** The manual path, offered whenever the live channel cannot be relied on. */
   async function continueNow() {
     if (sessionId === null || streaming) return;
@@ -2594,7 +2668,21 @@
             {/if}
           {/if}
 
-          {#if !turn.streaming && turn.response?.status === "stopped"}
+          {#if !turn.streaming && turn.response?.status === "stopped" && turn.pausedId}
+            <!-- RU-14 — paused, not ended: Resume re-enters this same turn. -->
+            <p class="stopped-line" role="status">
+              Paused at a safe boundary — nothing is running. Resume carries on in this turn, with
+              everything it has done so far.
+            </p>
+            <div class="continue-row">
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                disabled={streaming}
+                onclick={() => void resumePausedTurn(turn)}
+              ><Icon name="play" size="sm" /> Resume</button>
+            </div>
+          {:else if !turn.streaming && turn.response?.status === "stopped"}
             <p class="stopped-line" role="status">
               Stopped at your request — this turn ended at a safe boundary and kept what it had
               already done.
@@ -3157,6 +3245,7 @@
           />
 
           <RunSendButton
+            pausable
             {streaming}
             hasText={draft.text.trim() !== ""}
             control={runningTurn}

@@ -12,7 +12,7 @@ operation answers with, and whether OpenAPI describes it (OPT-01/OPT-02 —
 * **deferred** — the body has no declared type; a test fails while any is.
 * **special** — a stream, a file or another non-JSON transport; hand-written.
 
-**571 operations: 553 verified, 0 eligible, 0 deferred, 18 special.**
+**573 operations: 554 verified, 0 eligible, 0 deferred, 19 special.**
 
 | Method | Path | Request | Response | Status | Why |
 |---|---|---|---|---|---|
@@ -435,6 +435,7 @@ operation answers with, and whether OpenAPI describes it (OPT-01/OPT-02 —
 | POST | `/api/notifications/test` |  | TestNoticeSent | verified | declared TestNoticeSent |
 | POST | `/api/notifications/{notification_id}/read` |  | Ok | verified | built as Ok |
 | POST | `/api/ollama/pull` | OllamaPullRequestBody | ModelOperationView | verified | ModelOperationService.start |
+| POST | `/api/paused-turns/{pause_id}/resume/stream` |  |  | special | special |
 | GET | `/api/personas` |  | PersonaList | verified | declared PersonaList |
 | POST | `/api/personas` | PersonaRequest | PersonaView | verified | declared PersonaView |
 | DELETE | `/api/personas/{persona_id}` |  | PersonaRemoved | verified | declared PersonaRemoved |
@@ -512,6 +513,7 @@ operation answers with, and whether OpenAPI describes it (OPT-01/OPT-02 —
 | POST | `/api/sessions/{session_id}/export` | ExportSessionRequest |  | special | special |
 | GET | `/api/sessions/{session_id}/export/manifest` |  | TranscriptManifest | verified | declared TranscriptManifest |
 | PUT | `/api/sessions/{session_id}/incognito` | SetSessionIncognitoRequest | SessionIncognitoSet | verified | declared SessionIncognitoSet |
+| GET | `/api/sessions/{session_id}/paused-turns` |  | PausedTurns | verified | declared PausedTurns |
 | PUT | `/api/sessions/{session_id}/pin` | SetSessionPinnedRequest | SessionPinned | verified | declared SessionPinned |
 | GET | `/api/sessions/{session_id}/plan` |  | AgentPlan | verified | declared AgentPlan |
 | PUT | `/api/sessions/{session_id}/profile` | SetSessionProfileRequest | SessionProfileSet | verified | declared SessionProfileSet |

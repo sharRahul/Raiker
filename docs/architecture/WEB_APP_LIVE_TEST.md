@@ -3479,3 +3479,22 @@ connected on the old machine through **Models → An account I have**.
 
 Screenshots of each step were inspected at desktop size.
 
+## Result — 2026-11-28 (RU-14 pause and resume a running turn)
+
+Linux, source checkout served by `python -m raiker.api.serve --port 8791` on a
+fresh workspace with this change's SPA. A new account; OpenAI connected through
+**Models → An account I have** and GPT-4.1 Mini chosen. Driven in the browser
+pane at 800×600; each step's screenshot was inspected.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-PAUSE-01 | While a turn runs with the composer empty | **Pause** beside **Stop safely**; Pause disables as *Pausing…* | Pass |
+| RT-PAUSE-02 | Pause a sequential five-call turn after its first second | Parks after four calls: *Paused at a safe boundary — nothing is running* with **Resume**; `turn_paused` recorded; not in Approvals | Pass |
+| RT-PAUSE-03 | **Resume** | Same turn continues and completes (*Completed · 4 steps*) with no step repeated | Pass |
+| RT-PAUSE-04 | Pause a seven-call turn, reload the page, **Resume** | The reopened conversation shows **Resume**; the turn finishes all seven steps | Pass (answer carried a raw `[s3]`, filed in TO_BE_FIXED) |
+| RT-PAUSE-05 | Pause pressed while the last answer streams | Turn completes; the pause is not honoured | Pass, from the event log (`interrupt_received` one second before `turn_closed`). The *nothing left to pause* notice added for this case was not seen live: the page was reloaded first |
+
+The first attempts ran the main checkout's code through the shared virtual
+environment's `raiker-web` script, which ignores the worktree; the host was
+restarted with `PYTHONPATH` set to the checkout under test.
+

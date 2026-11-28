@@ -41,7 +41,7 @@ import type {
 export { ApiError, getToken, hasToken, setCsrfToken, setToken } from "./api/core";
 export { connect, health, createInstance, recoveryBackups, recoveryRestore, restoreSession, auth } from "./api/auth";
 export type { HealthView, LoginResult } from "./api/auth";
-export { streamPrompt, streamResumeAfterApproval } from "./api/streaming";
+export { streamPrompt, streamResumeAfterApproval, streamResumePausedTurn } from "./api/streaming";
 
 export type { SettingsView };
 
@@ -1326,6 +1326,8 @@ export const api = {
   // BUG-24 — parked turns this account may continue right now, whoever resolved
   // the approval and wherever they resolved it. Ids only; polling changes
   // nothing, and the server still enforces exactly-once resumption.
+  /** RU-14 — turns the owner paused in this conversation and has not resumed. */
+  pausedTurns: (sessionId: string) => contract.listPausedTurns(sessionId),
   resumableTurns: (sessionId?: string) =>
     contract.listResumableTurns(sessionId ? { session_id: sessionId } : {}),
   resolveCriticalApproval: (

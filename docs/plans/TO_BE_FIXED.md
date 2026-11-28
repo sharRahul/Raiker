@@ -15,8 +15,21 @@ The remaining requested work is still open:
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
 | RU-09 | Timed clean-machine first useful answer on Windows and Linux. This development checkout is not a clean machine. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. |
-| RU-14 | Safe-boundary turn parking, command-tree freezing, timeout cleanup and resumption with fresh authority/budget checks. Existing Pause stops new scheduled work only. |
+| RU-14 | Turn parking and Resume ship for Chat (FIXED-1599). Open: freezing a running command's process tree (`cgroup.freeze`, Job Object, `SIGSTOP`), stopping a command frozen past the limit (default 30 minutes), and Pause in Build and for goal steps, whose views do not yet show Resume. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
+
+## RU-14 live run — remaining findings (2026-11-28)
+
+- **A pause during the last answer has nothing to park.** The safe boundary is
+  before the next model call, so a pause pressed while the final answer streams
+  is reported (*nothing left to pause*) but not honoured. Parking mid-answer
+  would need the partial answer kept as the turn's state.
+- **A citation marker reached the answer raw.** GPT-4.1 Mini's resumed answer
+  ended with `[s3]` beside the rendered source chips (RT-PAUSE-04). Not caused
+  by the pause; the runtime should render or strip a marker it did not issue.
+- **The paused line and the stored reply repeat each other.** The row reads
+  *Paused at a safe boundary…* above a reply that says *Paused at your
+  request…*; Stop has the same doubling.
 
 ## RU-12 live run — remaining findings (2026-11-28)
 

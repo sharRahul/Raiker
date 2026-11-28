@@ -64,6 +64,7 @@ from raiker.runtime.authority.models import Principal
 from raiker.runtime.identity.presentation import owner_user_metadata
 from raiker.runtime.interrupts import InterruptController
 from raiker.storage.sqlite import SQLiteStore
+from raiker.storage.stores.conversations import TURN_PAUSE_REASON
 from raiker.tasks.manager import TaskManager
 from raiker.tools.filesystem import FilesystemSafetyError, resolve_writable_workspace_path
 
@@ -772,6 +773,11 @@ async def interrupts(
     if body.task_id and not targets:
         raise refusal(status.HTTP_404_NOT_FOUND, "interrupt_target_not_found")
     reason = body.reason or "user requested stop"
+    if reason == TURN_PAUSE_REASON:
+        # The pause marker is the runtime's own; a client sends ``pause`` instead.
+        reason = "user requested stop"
+    if body.action_type == "pause" and body.task_id:
+        raise refusal(status.HTTP_422_UNPROCESSABLE_CONTENT, "pause_targets_live_turn_only")
     applied: list[TaskInterrupted] = []
     for task in targets:
         action = InterruptAction(
@@ -813,6 +819,10 @@ async def interrupts(
         elif body.action_type == "cancel":
             store.request_turn_stop(body.session_id, principal.principal_id, reason=reason)
             turn_control = {"action": "stop", "queued": 0}
+        elif body.action_type == "pause":
+            # RU-14 — park the turn at its next safe boundary; Resume continues it.
+            store.request_turn_pause(body.session_id, principal.principal_id)
+            turn_control = {"action": "pause", "queued": 0}
         if turn_control is not None:
             writer.append(
                 make_event(

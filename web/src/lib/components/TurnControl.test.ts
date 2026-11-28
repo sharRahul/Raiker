@@ -198,6 +198,21 @@ describe("RunSendButton", () => {
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toMatchObject({ action_type: "cancel" });
   });
 
+  it("offers Pause only where the view can resume, and pauses the live turn alone (RU-14)", async () => {
+    const fetchMock = stubFetch({
+      "POST /api/interrupts": { applied: [], safe_boundary: true, turn_control: { action: "pause", queued: 0 } },
+    });
+    const view = render(RunSendButton, { streaming: true, hasText: false, control: turnFor("sess_1") });
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull();
+    await view.rerender({ streaming: true, hasText: false, control: turnFor("sess_1"), pausable: true });
+    await fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pausing…" })).toBeDisabled());
+    const body = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(body).toMatchObject({ session_id: "sess_1", action_type: "pause" });
+    // A pause reaches the turn on screen, never the conversation's tasks.
+    expect(body.all).toBeUndefined();
+  });
+
   it("cannot stop before the conversation has an id", () => {
     render(RunSendButton, { streaming: true, hasText: false, control: turnFor(null) });
     expect(screen.getByRole("button", { name: "Stop safely" })).toBeDisabled();

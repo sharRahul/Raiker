@@ -71,6 +71,20 @@ def _resumable(ws: Path, _client: TestClient, _h: dict[str, str]) -> Call:
     return "/api/approvals/resumable"
 
 
+def _paused(ws: Path, _client: TestClient, _h: dict[str, str]) -> Call:
+    """RU-14 — a turn the owner paused, listed by its pause id."""
+    store = SQLiteStore(ws)
+    store.insert_suspended_turn({
+        "approval_id": "pause_turn_contract", "session_id": "sess_contract",
+        "turn_id": "turn_contract", "request_id": "req_contract",
+        "principal_id": OWNER, "action_id": "",
+        "tool_name": "", "call_id": "", "prompt_text": "summarise",
+        "messages_json": "[]", "options_json": "{}", "client_json": "{}",
+        "tool_calls_made": 1,
+    })
+    return "/api/sessions/sess_contract/paused-turns"
+
+
 def _answer(ws: Path, _client: TestClient, _h: dict[str, str]) -> Call:
     approval_id = _pending(ws, OWNER_QUESTION_TOOL, {"questions": QUESTIONS})
     return f"/api/approvals/{approval_id}/answer", {
@@ -328,6 +342,7 @@ CASES: Cases = {
     ("POST", "/api/security/workspace-key/rotate"): _key_rotated,
     ("DELETE", "/api/security/workspace-key/retired/{fingerprint}"): _retired_key,
     ("GET", "/api/approvals/resumable"): _resumable,
+    ("GET", "/api/sessions/{session_id}/paused-turns"): _paused,
     ("POST", "/api/approvals/{approval_id}/answer"): _answer,
     ("POST", "/api/approvals/{approval_id}/replace"): _replace,
     ("POST", "/api/approvals/{approval_id}/resolve"): _resolve,

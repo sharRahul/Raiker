@@ -1,5 +1,29 @@
 # Fixed items
 
+## FIXED-1599 — Pause could not interrupt a running turn
+
+**Severity: High. Area: Chat / runtime (RU-14). Status: Fixed 2026-11-28.**
+The only Pause stopped new scheduled work; a Chat turn that was already running
+could be stopped, and then only picked up again as a new message the model had
+to reconstruct. Chat's composer now shows **Pause** beside **Stop safely**
+while a turn runs. `POST /api/interrupts` with `action_type: "pause"` asks the
+turn to park at its next safe boundary — after the answer streaming now and the
+tools it asked for, before the next model call. The turn is parked in the
+suspended-turn store the approval path uses, keyed `pause_<turn>`, with its
+conversation, calls made, spend and persona; it is never listed as an approval
+and never resumes on its own. **Resume** on the turn
+(`POST /api/paused-turns/{pause_id}/resume/stream`) re-enters the same turn,
+once, after the same authority and target drift checks an approval resume runs;
+the loop re-reads permissions and spend limits at its next boundary. A reopened
+conversation learns its paused turns from `GET /api/sessions/{id}/paused-turns`.
+A pause that arrives while the last answer is being written has no boundary
+left and says so. The pause marker cannot be sent as a stop reason. Freezing a
+running command's process tree and the frozen-command time limit remain open
+(TO_BE_FIXED). Evidence: `tests/test_turn_pause_resume.py`,
+`web/src/lib/components/TurnControl.test.ts` (*offers Pause only where the view
+can resume…*), the API contract case; live RT-PAUSE-01 to RT-PAUSE-04 on Linux
+with GPT-4.1 Mini ([live test](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-14-pause-and-resume-a-running-turn)).
+
 ## FIXED-1598 — CI failed on a restart test that faked an unsupported manager
 
 **Severity: Low. Area: CI / host lifecycle. Status: Fixed 2026-11-28.**
@@ -2623,6 +2647,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 
 | ID | Severity | Area | Status |
 |---|---|---|---|
+| [FIXED-1599](#fixed-1599--pause-could-not-interrupt-a-running-turn) | High | Chat / runtime (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1598](#fixed-1598--ci-failed-on-a-restart-test-that-faked-an-unsupported-manager) | Low | CI / host lifecycle | Fixed 2026-11-28 |
 | [FIXED-1597](#fixed-1597--raiker-could-not-be-moved-to-another-machine) | High | Backups / first run | Fixed 2026-11-28 |
 | [FIXED-1596](#fixed-1596--the-composer-said-a-refused-message-had-been-sent) | Medium | Chat / Build / privacy copy | Fixed 2026-11-28 |

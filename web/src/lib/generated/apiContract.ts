@@ -5262,6 +5262,20 @@ export type PauseHostRequest = {
   reason?: string | null;
 };
 
+/** A turn the owner paused (RU-14): ids and counts, never the conversation. */
+export type PausedTurn = {
+  pause_id: string;
+  session_id: string;
+  turn_id: string;
+  tool_calls_made: number;
+  created_at: string;
+};
+
+export type PausedTurns = {
+  session_id: string;
+  paused_turns: PausedTurn[];
+};
+
 /** One tool a server offers that the owner has not accepted as it is now. */
 export type PendingTool = {
   name: string;
@@ -7224,7 +7238,7 @@ export type TraySessionRequest = {
 
 /** What an interrupt did to the turn streaming in the conversation. */
 export type TurnControl = {
-  action: "stop" | "steer";
+  action: "stop" | "steer" | "pause";
   queued: number;
 };
 
@@ -8672,6 +8686,8 @@ export const contract = {
     request<TranscriptManifest>(`/api/sessions/${encodeURIComponent(sessionId)}/export/manifest`),
   setSessionIncognito: (sessionId: string, body: SetSessionIncognitoRequest) =>
     call<SessionIncognitoSet>("PUT", `/api/sessions/${encodeURIComponent(sessionId)}/incognito`, { body }),
+  listPausedTurns: (sessionId: string) =>
+    request<PausedTurns>(`/api/sessions/${encodeURIComponent(sessionId)}/paused-turns`),
   setSessionPinned: (sessionId: string, body: SetSessionPinnedRequest) =>
     call<SessionPinned>("PUT", `/api/sessions/${encodeURIComponent(sessionId)}/pin`, { body }),
   getSessionPlan: (sessionId: string) =>

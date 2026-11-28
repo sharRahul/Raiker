@@ -57,6 +57,22 @@ STOPPED_NOTICE = "Stopped at your request, at a safe boundary."
 _REPLAYED_STATUSES = frozenset({"completed", "stopped"})
 
 
+#: What a paused turn's stored reply says until it is resumed (RU-14).
+PAUSED_NOTICE = "Paused at your request, at a safe boundary. Resume to carry on from here."
+
+
+def paused_reply(answer_so_far: str, finished_steps: list[str]) -> str:
+    """The stored reply of a turn the owner paused (RU-14).
+
+    Replaced when the turn is resumed: the same turn closes again with its
+    finished answer.
+    """
+    reply = (answer_so_far.strip() + "\n\n" if answer_so_far.strip() else "") + PAUSED_NOTICE
+    if finished_steps:
+        reply += "\n\nSteps already done before the pause: " + "; ".join(finished_steps) + "."
+    return reply
+
+
 def stopped_reply(answer_so_far: str, finished_steps: list[str]) -> str:
     """The stored reply of a turn the owner stopped.
 

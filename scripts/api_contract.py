@@ -221,6 +221,7 @@ VERIFIED: frozenset[tuple[str, str]] = frozenset(
         ("DELETE", "/api/web-access/blocklist/{rule_id}"),
         ("GET", "/api/approvals"),
         ("GET", "/api/approvals/resumable"),
+        ("GET", "/api/sessions/{session_id}/paused-turns"),
         ("GET", "/api/approvals/{approval_id}"),
         ("GET", "/api/audit/exports"),
         ("GET", "/api/auth/bootstrap-status"),

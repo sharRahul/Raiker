@@ -59,6 +59,7 @@ from raiker.runtime.turn_suspension import (
 )
 from raiker.sessions.manager import SessionManager
 from raiker.storage.sqlite import SQLiteStore
+from raiker.storage.stores.conversations import PAUSE_ID_PREFIX
 from raiker.tasks.manager import TaskManager
 from raiker.tools.broker import ToolBroker
 
@@ -1183,14 +1184,16 @@ class AgentGateway:
         # The resolved tool result closes the call the model is still waiting on.
         # Approved-and-executed replays the real result; rejected and
         # approved-but-not-executed say so, so the model reacts to what happened.
-        messages.append(
-            ModelMessage(
-                role="tool",
-                content=json.dumps(outcome, sort_keys=True),
-                tool_call_id=str(row["call_id"]),
-                name=str(row["tool_name"]),
+        # RU-14 — a turn the owner paused names no call: nothing is waiting.
+        if str(row.get("call_id") or ""):
+            messages.append(
+                ModelMessage(
+                    role="tool",
+                    content=json.dumps(outcome, sort_keys=True),
+                    tool_call_id=str(row["call_id"]),
+                    name=str(row["tool_name"]),
+                )
             )
-        )
         envelope = PromptEnvelope(
             request_id=str(row["request_id"]),
             session_id=str(row["session_id"]),
@@ -1275,6 +1278,35 @@ class AgentGateway:
                 "status": resumed_call_row_status(outcome),
             },
         )
+
+    def _release_paused_turn(self, pause_id: str) -> None:
+        """Hand a paused turn to the resume path (RU-14), or refuse it closed."""
+        if not self.store.release_paused_turn(pause_id, self.tool_broker.principal_id):
+            row = self.store.load_suspended_turn(
+                pause_id, principal_id=self.tool_broker.principal_id
+            )
+            if row is None or not pause_id.startswith(PAUSE_ID_PREFIX):
+                raise TurnSuspensionError("suspended_turn_not_found")
+            raise TurnSuspensionError("suspended_turn_already_resumed")
+
+    async def aresume_paused_turn(self, pause_id: str) -> AgentResponse:
+        """Resume a turn the owner paused (RU-14).
+
+        The same continuation an approval uses: the target and authority drift
+        checks run first, and the loop re-reads permissions, profile and budget
+        at its next boundary, so a pause never carries authority across it.
+        """
+        self._release_paused_turn(pause_id)
+        return await self.aresume_after_approval(pause_id)
+
+    def astream_resume_paused_turn(self, pause_id: str):  # type: ignore[no-untyped-def]
+        """Stream the continuation of a turn the owner paused (RU-14).
+
+        Released eagerly, so a pause that is not this owner's, or was already
+        resumed, is refused before the stream opens.
+        """
+        self._release_paused_turn(pause_id)
+        return self.astream_resume_after_approval(pause_id)
 
     async def aresume_after_approval(self, approval_id: str) -> AgentResponse:
         (

@@ -513,6 +513,8 @@ EVENT_TYPES = {
     # at that boundary. Character counts only — the instruction itself is a user
     # message and lives in the conversation, not in the audit payload.
     "turn_stopped",
+    "turn_paused",
+    "turn_pause_failed",
     # DEC-12 step 6 — a routine run reached its own cost limit and was stopped
     # before the model was asked again.
     "turn_cost_limit_reached",

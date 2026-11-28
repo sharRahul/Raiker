@@ -83,6 +83,7 @@ from raiker.runtime.conversation_history import (
     ConversationHistoryUnavailable,
     conversation_messages,
     history_char_budget,
+    paused_reply,
     stopped_reply,
 )
 from raiker.runtime.environment import EnvironmentContext, environment_context
@@ -111,6 +112,7 @@ from raiker.security.containment import (
     ContainmentView,
 )
 from raiker.security.injection_scan import InjectionScanner
+from raiker.storage.stores.conversations import PAUSE_ID_PREFIX, TURN_PAUSE_REASON
 from raiker.tools.broker import ToolBroker
 from raiker.tools.mcp_tools import is_mcp_tool, mcp_tool_specs
 from raiker.tools.presentation import tool_row
@@ -1046,6 +1048,81 @@ class RuntimeOrchestrator:
             },
         )
         return True
+
+    def _park_for_pause(
+        self,
+        envelope: PromptEnvelope,
+        *,
+        messages: list[ModelMessage],
+        tool_calls_made: int,
+    ) -> str | None:
+        """Park this turn because the owner paused it (RU-14); returns the pause id.
+
+        The same suspended-turn row an approval uses, keyed ``pause_<turn>`` and
+        naming no call: there is no decision to wait for, only the owner's
+        Resume. ``None`` when the turn could not be parked; it then stops as an
+        ordinary Stop would, so a storage fault never leaves a turn half-held.
+        """
+        store = getattr(self.tool_broker, "store", None)
+        if store is None:
+            return None
+        pause_id = f"{PAUSE_ID_PREFIX}{envelope.turn_id}"
+        try:
+            from raiker.runtime.turn_suspension import serialize_messages
+
+            store.insert_suspended_turn({
+                "approval_id": pause_id,
+                "session_id": envelope.session_id,
+                "turn_id": envelope.turn_id,
+                "request_id": envelope.request_id,
+                "principal_id": self.tool_broker.principal_id,
+                "action_id": "",
+                "tool_name": "",
+                "call_id": "",
+                "prompt_text": envelope.prompt.text,
+                "messages_json": serialize_messages(messages),
+                "options_json": json.dumps(self._parked_options(envelope)),
+                "client_json": json.dumps({
+                    "type": envelope.client.type,
+                    "name": envelope.client.name,
+                    "version": envelope.client.version,
+                }),
+                "tool_calls_made": tool_calls_made,
+            })
+        except Exception as exc:
+            self._event(envelope, "turn_pause_failed", {"reason": type(exc).__name__})
+            return None
+        self._event(
+            envelope,
+            "turn_paused",
+            {
+                "pause_id": pause_id,
+                "boundary": "before_model_call",
+                "suspended_messages": len(messages),
+                "tool_calls_made": tool_calls_made,
+            },
+        )
+        return pause_id
+
+    def _parked_options(self, envelope: PromptEnvelope) -> dict[str, Any]:
+        """The turn's options as a parked turn keeps them (B2, BUG-70, BUG-325)."""
+        return {
+            "planning_mode": envelope.options.planning_mode,
+            "approval_mode": envelope.options.approval_mode,
+            "model_profile": envelope.options.model_profile,
+            "model": envelope.options.model,
+            "reasoning_effort": envelope.options.reasoning_effort,
+            "max_tool_calls": envelope.options.max_tool_calls,
+            "max_cost_usd": envelope.options.max_cost_usd,
+            "persona": (
+                envelope.prompt.metadata.get("persona")
+                if isinstance(envelope.prompt.metadata.get("persona"), dict)
+                else None
+            ),
+            "spent_before_pause": self._spend_snapshot(envelope),
+            "capability_modes": dict(envelope.options.capability_modes),
+            "answer_style": envelope.options.answer_style,
+        }
 
     def _park_for_approval(
         self,
@@ -1988,6 +2065,11 @@ class RuntimeOrchestrator:
         except Exception:  # noqa: BLE001 — see `_take_turn_control`
             return None
         if row is None or not row["stop_requested"]:
+            return None
+        if row["stop_reason"] == TURN_PAUSE_REASON:
+            # RU-14 — a pause is not a stop: the answer streaming now, and the
+            # tool calls it asks for, finish under their usual rules; the turn
+            # parks at the next boundary before the model is asked again.
             return None
         return str(row["stop_reason"] or "user requested stop")
 
@@ -3703,6 +3785,21 @@ class RuntimeOrchestrator:
                     "turn_steered",
                     {"steer_chars": len(steer_text), "boundary": "before_model_call"},
                 )
+            if control["stop_requested"] and control["stop_reason"] == TURN_PAUSE_REASON:
+                # RU-14 — Pause parks the turn here, between its last tool batch
+                # and its next model call, with everything it has: the
+                # conversation, the calls made, the spend, the persona. Resume
+                # re-enters this same turn; nothing is skipped or granted.
+                self._state(machine, envelope, "RESPONDING")
+                pause_id = self._park_for_pause(
+                    envelope, messages=messages, tool_calls_made=tool_calls_made
+                )
+                status = "stopped"
+                if pause_id is None:
+                    message = stopped_reply(answer_so_far(), finished_steps)
+                else:
+                    message = paused_reply(answer_so_far(), finished_steps)
+                break
             if control["stop_requested"]:
                 self._state(machine, envelope, "RESPONDING")
                 self._event(

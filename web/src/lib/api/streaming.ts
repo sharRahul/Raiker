@@ -50,6 +50,15 @@ export async function streamResumeAfterApproval(
   );
 }
 
+/** RU-14 — resume a turn the owner paused, streaming its continuation. */
+export async function streamResumePausedTurn(
+  pauseId: string,
+  onEvent: (event: StreamEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  return streamSse(`/api/paused-turns/${encodeURIComponent(pauseId)}/resume/stream`, null, onEvent, signal);
+}
+
 async function streamSse(
   path: string,
   body: string | null,

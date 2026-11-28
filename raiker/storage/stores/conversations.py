@@ -36,6 +36,12 @@ if TYPE_CHECKING:
 #: the turn is not reaching one, and more would only grow its next prompt.
 MAX_QUEUED_STEERS = 20
 
+#: RU-14 — the reserved stop reason that asks a turn to park rather than end.
+#: Clients cannot send it: the interrupt route writes it only for ``pause``.
+TURN_PAUSE_REASON = "__raiker_owner_pause__"
+#: Parked-turn keys for a pause; an approval id never starts with this.
+PAUSE_ID_PREFIX = "pause_"
+
 
 class SteerQueueFull(Exception):
     """A steer was refused because the running turn has not read the ones before it."""
@@ -1654,6 +1660,53 @@ class ConversationStore:
         )
         return now
 
+    def request_turn_pause(self: SQLiteStore, session_id: str, principal_id: str) -> str:
+        """Ask the running turn to park itself at its next safe boundary (RU-14).
+
+        Carried on the same control row as Stop, under a reason no client can
+        send as a stop (:data:`TURN_PAUSE_REASON`). Unlike Stop it leaves a send
+        held in its undo window alone: a pause takes nothing back.
+        """
+        now = utc_now()
+        self._execute(
+            """INSERT INTO turn_controls
+                 (session_id, principal_id, stop_requested, stop_reason, steer_json, updated_at)
+               VALUES (?, ?, 1, ?, '[]', ?)
+               ON CONFLICT(session_id, principal_id) DO UPDATE SET
+                 stop_requested = 1, stop_reason = excluded.stop_reason,
+                 updated_at = excluded.updated_at""",
+            (session_id, principal_id, TURN_PAUSE_REASON, now),
+        )
+        return now
+
+    def list_paused_turns(
+        self: SQLiteStore, principal_id: str, session_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Turns the owner paused that have not been resumed (RU-14). Ids only."""
+        query = (
+            "SELECT approval_id AS pause_id, session_id, turn_id, tool_calls_made, created_at "
+            "FROM suspended_turns WHERE principal_id = ? AND status = 'suspended' "
+            "AND approval_id LIKE 'pause\\_%' ESCAPE '\\'"
+        )
+        params: tuple[Any, ...] = (principal_id,)
+        if session_id is not None:
+            query += " AND session_id = ?"
+            params = (principal_id, session_id)
+        query += " ORDER BY created_at ASC"
+        return [dict(row) for row in self._rows(query, params)]
+
+    def release_paused_turn(self: SQLiteStore, pause_id: str, principal_id: str) -> bool:
+        """Mark a paused turn as the owner's to resume; it has no approval to wait on."""
+        if not pause_id.startswith(PAUSE_ID_PREFIX):
+            return False
+        with self.connect() as connection:
+            cursor = connection.execute(
+                "UPDATE suspended_turns SET outcome_json = ? WHERE approval_id = ? "
+                "AND principal_id = ? AND status = 'suspended' AND outcome_json IS NULL",
+                (json.dumps({"resumed_by": "owner"}), pause_id, principal_id),
+            )
+            return cursor.rowcount == 1
+
     def queue_turn_steer(self: SQLiteStore, session_id: str, principal_id: str, *, text: str) -> int:
         """Append one owner instruction for the running turn; returns the queue depth.
 
@@ -1801,7 +1854,7 @@ class ConversationStore:
             "SELECT approval_id, session_id, turn_id, tool_name, outcome_json, created_at, "
             "queue_position, queue_total "
             "FROM suspended_turns WHERE principal_id = ? AND status = 'suspended' "
-            "AND outcome_json IS NOT NULL"
+            "AND outcome_json IS NOT NULL AND approval_id NOT LIKE 'pause\\_%' ESCAPE '\\'"
         )
         params: tuple[Any, ...] = (principal_id,)
         if session_id is not None:
@@ -1819,7 +1872,7 @@ class ConversationStore:
             "SELECT approval_id, session_id, turn_id, tool_name, created_at, "
             "queue_position, queue_total "
             "FROM suspended_turns WHERE principal_id = ? AND status = 'suspended' "
-            "AND outcome_json IS NULL"
+            "AND outcome_json IS NULL AND approval_id NOT LIKE 'pause\\_%' ESCAPE '\\'"
         )
         params: tuple[Any, ...] = (principal_id,)
         if session_id is not None:

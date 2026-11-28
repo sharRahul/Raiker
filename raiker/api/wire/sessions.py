@@ -514,7 +514,7 @@ class TaskInterrupted(TypedDict):
 class TurnControl(TypedDict):
     """What an interrupt did to the turn streaming in the conversation."""
 
-    action: Literal["stop", "steer"]
+    action: Literal["stop", "steer", "pause"]
     queued: int
 
 

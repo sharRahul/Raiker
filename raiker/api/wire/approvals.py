@@ -43,6 +43,21 @@ class ResumableTurns(TypedDict):
     turns: list[ResumableTurn]
 
 
+class PausedTurn(TypedDict):
+    """A turn the owner paused (RU-14): ids and counts, never the conversation."""
+
+    pause_id: str
+    session_id: str
+    turn_id: str
+    tool_calls_made: int
+    created_at: str
+
+
+class PausedTurns(TypedDict):
+    session_id: str
+    paused_turns: list[PausedTurn]
+
+
 class OwnerQuestionAnswered(TypedDict):
     approval_id: str
     status: Literal["answered"]

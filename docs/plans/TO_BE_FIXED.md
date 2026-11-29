@@ -47,6 +47,16 @@ The remaining requested work is still open:
   another way. Resource limits (processes, memory, CPU) are MXC's own, not
   the policy's.
 
+## Always-on host — found 2026-11-29
+
+- **A routine on a local model refuses until Ollama is running.** After a
+  Windows sign-out and sign-in, Raiker's logon task started the host at once
+  but Ollama's own Startup entry did not start Ollama, so a local-model
+  routine was refused with *Ollama is not reachable* until Ollama was started
+  (after a reboot it started by itself). Raiker should wait for and retry a
+  local runtime at a routine's due time, or say so in the Host panel, rather
+  than refuse the run.
+
 ## Windows PC without virtualization — open RU run (2026-11-29)
 
 **Resolved later the same day:** WSL2 now starts on this PC (Ubuntu 24.04,

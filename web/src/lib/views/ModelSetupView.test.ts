@@ -99,12 +99,12 @@ describe("first-run setup", () => {
 
     expect(await screen.findByRole("heading", { name: /^Hi, I'm Raiker\./ })).toBeInTheDocument();
     const rail = screen.getByRole("list", { name: "Setup progress" });
-    // Voice spec §6.1 — the optional voice step sits between Name and Model.
-    await waitFor(() => expect(within(rail).getAllByRole("listitem")).toHaveLength(5));
-    for (const stage of ["Name", "Voice", "Model", "Privacy", "Start"]) {
-      expect(within(rail).getByText(stage)).toBeInTheDocument();
+    // RU-09 — four steps, however many screens each holds.
+    await waitFor(() => expect(within(rail).getAllByRole("listitem")).toHaveLength(4));
+    for (const step of ["Account", "Model", "This machine", "Posture"]) {
+      expect(within(rail).getByText(step)).toBeInTheDocument();
     }
-    for (const gone of ["Welcome", "Permissions", "Account", "Backup", "Ready"]) {
+    for (const gone of ["Welcome", "Permissions", "Name", "Voice", "Check", "Backup", "Ready"]) {
       expect(within(rail).queryByText(gone)).not.toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: "Skip setup" })).toBeInTheDocument();
@@ -701,7 +701,7 @@ const check = (id: string, state: string, extra: Record<string, unknown> = {}) =
 describe("DIST-05 — a desktop installation was checked while it installed", () => {
   const desktopUpdate = { installation: { distribution: "desktop", version: "1.0.0" } };
 
-  it("asks only name, voice, model, privacy and start, with no device or installation stage", async () => {
+  it("asks only name, model, voice, posture and start, with no device or installation stage", async () => {
     const fetchMock = stubFetch({
       "GET /api/setup": { ...required, stage: "model" },
       "GET /api/models": { profiles: [], chat_profiles: [] },
@@ -714,11 +714,12 @@ describe("DIST-05 — a desktop installation was checked while it installed", ()
     const rail = screen.getByRole("list", { name: "Setup progress" });
     await waitFor(() => expect(within(rail).queryByText("This device")).toBeNull());
     expect(within(rail).queryByText("Check")).toBeNull();
-    expect(within(rail).getAllByRole("listitem")).toHaveLength(5);
+    // Voice keeps This machine on the rail even when the installer checked the device.
+    expect(within(rail).getAllByRole("listitem")).toHaveLength(4);
 
     await fireEvent.click(screen.getByRole("button", { name: /Decide later/ }));
     const put = fetchMock.mock.calls.find(([url, init]) => String(url).includes("/api/setup") && init?.method === "PUT");
-    expect(JSON.parse(String(put?.[1]?.body)).stage).toBe("privacy");
+    expect(JSON.parse(String(put?.[1]?.body)).stage).toBe("voice");
   });
 
   it("opens a stored device stage on the step after it rather than a check that already ran", async () => {
@@ -792,7 +793,9 @@ describe("DIST-05/06 — this device, permissions and the installation check", (
     });
     render(ModelSetupView);
 
-    expect(await screen.findByRole("heading", { name: "Checking your installation" })).toBeInTheDocument();
+    // RU-09 — the Check now comes before Posture, so a row stored after
+    // Posture opens on Start.
+    expect(await screen.findByRole("heading", { name: /You're set|Setup is saved/ })).toBeInTheDocument();
     const writes = fetchMock.mock.calls.filter(([url, init]) =>
       String(url).includes("capabilit") && (init?.method ?? "GET").toUpperCase() !== "GET",
     );
@@ -929,7 +932,7 @@ describe("the Model step with connected providers", () => {
     }
 
     // Before a choice: the way forward is named, Continue is there and waits.
-    expect(await screen.findByText("Choose a default model to continue to Privacy")).toBeInTheDocument();
+    expect(await screen.findByText("Choose a default model to continue")).toBeInTheDocument();
     const next = screen.getByRole("button", { name: "Continue" });
     expect(next).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Decide later" })).not.toBeInTheDocument();
@@ -942,18 +945,18 @@ describe("the Model step with connected providers", () => {
     expect(await screen.findByText(/Haiku 4.5 is selected/)).toBeInTheDocument();
 
     // After a choice: Continue is enabled, the hint has gone, and pressing it
-    // saves the default and opens Privacy.
+    // saves the default and opens This machine (RU-09).
     await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
-    expect(screen.queryByText("Choose a default model to continue to Privacy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose a default model to continue")).not.toBeInTheDocument();
     await fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     await waitFor(() => expect(saved.at(-1)).toMatchObject({
-      stage: "privacy",
+      stage: "system",
       selected_profile_id: "anthropic-hosted",
       selected_model: "claude-haiku-4-5-20251001",
       model_deferred: false,
     }));
-    // Privacy is the step on screen now: its "How I'll ask" card replaces the providers.
-    expect(await screen.findByText("How I'll ask")).toBeInTheDocument();
+    // This machine is the step on screen now; it replaces the providers.
+    expect(await screen.findByRole("heading", { name: "What this computer can run" })).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Anthropic" })).not.toBeInTheDocument();
   });
 
@@ -968,10 +971,10 @@ describe("the Model step with connected providers", () => {
     expect(await screen.findByText(/is selected/)).toBeInTheDocument();
     const next = screen.getByRole("button", { name: "Continue" });
     expect(next).toBeEnabled();
-    expect(screen.queryByText("Choose a default model to continue to Privacy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose a default model to continue")).not.toBeInTheDocument();
     await fireEvent.click(next);
     await waitFor(() => expect(saved.at(-1)).toMatchObject({
-      stage: "privacy", selected_profile_id: "openai-hosted", selected_model: "gpt-4o-mini", model_deferred: false,
+      stage: "system", selected_profile_id: "openai-hosted", selected_model: "gpt-4o-mini", model_deferred: false,
     }));
   });
 
@@ -987,7 +990,7 @@ describe("the Model step with connected providers", () => {
     render(ModelSetupView);
     await openProviders();
     expect(await screen.findByRole("button", { name: "Decide later" })).toBeEnabled();
-    expect(screen.queryByText("Choose a default model to continue to Privacy")).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose a default model to continue")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
   });
 

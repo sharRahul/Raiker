@@ -4,7 +4,7 @@ export function modelName(model: string): string {
   // `meta-llama/Llama-3.3-70B-Instruct`). The provider has its own mark in the
   // picker, so keep the model portion concise.
   const identifier = model.split("/").at(-1) ?? model;
-  const claude = /^claude-(haiku|sonnet|opus)-(\d+)(?:-(\d+))?(?:-\d{8})?$/i.exec(identifier);
+  const claude = /^claude-(haiku|sonnet|opus|fable)-(\d+)(?:-(\d+))?(?:-\d{8})?$/i.exec(identifier);
   if (claude) {
     const family = claude[1].charAt(0).toUpperCase() + claude[1].slice(1).toLowerCase();
     const version = claude[3] ? `${claude[2]}.${claude[3]}` : claude[2];

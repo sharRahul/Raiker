@@ -337,12 +337,17 @@ def _native_readiness() -> tuple[bool | None, str | None]:
 
 
 def _sandbox_view(request: Request, choice: str) -> CommandSandboxView:
+    return sandbox_view(request.app.state.workspace_root, choice)
+
+
+def sandbox_view(workspace_root: str | Path, choice: str) -> CommandSandboxView:
+    """The command-sandbox readiness Settings and Health (RU-08) both read."""
     import sys  # noqa: PLC0415
 
     from raiker.execution.commands.backends.native import NativeSandboxDriver  # noqa: PLC0415
 
     applies = sys.platform == "win32"
-    driver = NativeSandboxDriver(request.app.state.workspace_root)
+    driver = NativeSandboxDriver(workspace_root)
     status = driver.wsl_status() if applies else None
     runner, _ = driver.locate()
     linux_runner = driver.wsl_runner() if applies else None

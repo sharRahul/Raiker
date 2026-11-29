@@ -374,6 +374,21 @@ class SetupSystemReadiness(TypedDict):
     locations: SetupLocations
 
 
+class ReadinessFact(TypedDict):
+    """RU-08 — one first-run fact, with the page that fixes it."""
+
+    id: str
+    label: str
+    state: Literal["ok", "warn", "fail", "info", "unknown"]
+    detail: str
+    href: str
+    link_label: str
+
+
+class ReadinessFactsView(TypedDict):
+    facts: list[ReadinessFact]
+
+
 class SetupVerification(TypedDict):
     checks: list[SetupCheck]
     failed: list[str]

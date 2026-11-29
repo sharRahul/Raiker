@@ -13,7 +13,7 @@ The remaining requested work is still open:
 | RU-03 | Restricted-account isolation gaps and the native setup journey; retain refusal until containment is qualified. |
 | RU-05 | Production MXC adapter, resource limits and lifecycle qualification; the probe alone is not the adapter. |
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
-| RU-09 | Timed clean-machine first useful answer on Windows and Linux. A clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer; the timed answer and the Linux pass remain. |
+| RU-09 | Timed first useful answer on a clean Windows machine. Linux passed in 6 min 10 s (2026-11-29, [record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux)); the clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
@@ -22,14 +22,10 @@ The remaining requested work is still open:
 Found on a clean Windows 11 Home VM (no Python, Node or WSL)
 ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-fresh-windows-machine-ru-08-and-ru-09)).
 
-- **BUG-364 — `raiker doctor` does not print the first-run facts.** Health's
-  *Set up by first run* (model, command sandbox, backups, search by meaning,
-  voice, updates, always-on, disk and memory) is computed in the browser
-  (`web/src/lib/healthFacts.ts`); `doctor` prints only the machine checks. RU-08
-  wants one list in both places: move the facts to an API the CLI can read.
-- **First run's count disagrees with itself.** It opens with *Let's set up
-  three things* above a seven-step progress line (Name · This device · Voice ·
-  Model · Privacy · Check · Start); RU-09 specifies four steps.
+- BUG-364 (`raiker doctor` lacked the first-run facts) and the *three things*
+  over seven steps are fixed as
+  [FIXED-1612](FIXED_ITEMS.md#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364)
+  and [FIXED-1613](FIXED_ITEMS.md#fixed-1613--first-run-said-three-things-over-seven-steps).
 - **No sandbox is possible without WSL2.** Health correctly reads *Command
   sandbox — needs a fix · Set up WSL2*; on Windows Home with WSL absent this is
   the RU-03 restricted-account work, not a new fault.

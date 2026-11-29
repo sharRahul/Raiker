@@ -9,8 +9,12 @@ alongside the code, this table is the complete reference.
 `raiker doctor` prints the same local checks first run reads — operating
 system, architecture, memory, processor, graphics, free storage, network route,
 credential protection, local model runtimes and this installation — one per
-line, with the fix beside anything marked `warn` or `FAIL`. It contacts nothing
-and changes nothing, and exits 1 when a mandatory requirement is not met.
+line, with the fix beside anything marked `warn` or `FAIL`. Under *Set up by
+first run* it then prints the model, command sandbox, backups, search by
+meaning, voice, updates and always-on host, each with the Raiker page that fixes
+it — the same list Health shows, computed in one place
+([FIXED-1612](../plans/FIXED_ITEMS.md#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364)).
+It contacts nothing, and exits 1 when a mandatory machine requirement is not met.
 `raiker doctor --json` prints the full report; `--workspace` checks another
 data folder. The same checks, problems first, open **Observability → Health, in
 detail** under **This machine**, followed by **Set up by first run**: the

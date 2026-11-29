@@ -249,6 +249,8 @@ export const api = {
   // DIST-05/06 — what this device can do, and whether this installation works.
   // Both are local reads from inside the host; neither contacts a provider.
   setupSystem: () => contract.getSetupSystem(),
+  // RU-08 / BUG-364 — first run's facts, computed once on the host.
+  healthFacts: () => contract.getHealthFacts(),
   verifySetup: () => contract.verifySetup(),
   modelLibrary: () => contract.getModelLibrary(),
   addModelLibraryRoot: (path: string) => contract.addModelLibraryRoot({ path }),

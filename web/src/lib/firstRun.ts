@@ -35,14 +35,19 @@ import { isReachableProfile } from "./modelReadiness.svelte";
  * component, verified from inside the running host, plus one real request to
  * the chosen model when there is one).
  */
-/** Voice spec §6.1 — *Talk to Raiker* is optional, after the device and before the model. */
-export const SETUP_STAGES = ["welcome", "system", "voice", "model", "privacy", "permissions", "verify", "finish"] as const;
+/**
+ * RU-09 — *Account → Model → This machine → Posture*. The screens stay
+ * separate stored stages; {@link SETUP_STEPS} groups them into the four steps
+ * the progress line shows. *Talk to Raiker* (voice spec §6.1) is optional and
+ * sits under *This machine*, since it is about this computer's microphone.
+ */
+export const SETUP_STAGES = ["welcome", "model", "system", "voice", "verify", "privacy", "permissions", "finish"] as const;
 
 export type SetupStage = (typeof SETUP_STAGES)[number];
 
 export const SETUP_STAGE_LABELS: Record<SetupStage, string> = {
   // QUI-W02 — the stored `welcome` stage is now the Hello step: "What should
-  // I call you?". The progress line reads Name · Model · Privacy · Start.
+  // I call you?". The progress line shows SETUP_STEPS, not these.
   welcome: "Name",
   system: "This device",
   voice: "Voice",
@@ -52,6 +57,21 @@ export const SETUP_STAGE_LABELS: Record<SetupStage, string> = {
   verify: "Check",
   finish: "Start",
 };
+
+/** RU-09 — the four steps first run's progress line shows, and the stages each holds. */
+export const SETUP_STEPS: readonly { label: string; stages: readonly SetupStage[] }[] = [
+  { label: "Account", stages: ["welcome"] },
+  { label: "Model", stages: ["model"] },
+  { label: "This machine", stages: ["system", "voice", "verify"] },
+  { label: "Posture", stages: ["privacy", "permissions", "finish"] },
+];
+
+/** The steps this installation shows, each holding only the stages it shows. */
+export function stepsFor(stages: readonly SetupStage[]): { label: string; stages: SetupStage[] }[] {
+  return SETUP_STEPS.map((step) => ({ label: step.label, stages: step.stages.filter((s) => stages.includes(s)) })).filter(
+    (step) => step.stages.length > 0,
+  );
+}
 
 /**
  * The stages the installer already covered.

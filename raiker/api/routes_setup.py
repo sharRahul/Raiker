@@ -6,9 +6,15 @@ from typing import Any, cast
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from raiker.api.dependencies import authenticate as _auth
+from raiker.api.proxy_guard import is_local_request
 from raiker.api.schemas import SetupBackupRequest, SetupUpdateRequest, serialize_dto
 from raiker.api.sessions import ApiSession
-from raiker.api.wire.models import SetupBackupCreated, SetupSystemReadiness, SetupVerification
+from raiker.api.wire.models import (
+    ReadinessFactsView,
+    SetupBackupCreated,
+    SetupSystemReadiness,
+    SetupVerification,
+)
 from raiker.app.backup import create_local_backup
 from raiker.contracts.ids import utc_now
 from raiker.models.setup import SetupState
@@ -89,6 +95,25 @@ def create_setup_backup(
         )
     )
     answer: SetupBackupCreated = {"ok": True, "path": str(result.path), "setup": saved}
+    return serialize_dto(answer)
+
+
+@router.get("/api/health/facts")
+def get_health_facts(
+    request: Request, auth_data: tuple[ApiSession, Principal] = Depends(_auth)
+) -> dict[str, Any]:
+    """RU-08 / BUG-364 — what first run sets up, each with the page that fixes it.
+
+    The one list Health, first run and ``raiker doctor`` print. Local reads only.
+    Voice is read only for a local session, as ``/api/voice/status`` is.
+    """
+    from raiker.app.readiness_facts import gather_sources, readiness_facts
+
+    session, _ = auth_data
+    workspace = Path(request.app.state.workspace_root)  # type: ignore[attr-defined]
+    local = session.origin == "local" and is_local_request(request.scope)
+    sources = gather_sources(workspace, principal_id=session.principal_id, include_voice=local)
+    answer: ReadinessFactsView = {"facts": readiness_facts(sources)}
     return serialize_dto(answer)
 
 

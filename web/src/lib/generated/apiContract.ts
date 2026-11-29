@@ -5781,6 +5781,20 @@ export type ReadCapabilities = {
   readiness: ToolReadinessView[];
 };
 
+/** RU-08 — one first-run fact, with the page that fixes it. */
+export type ReadinessFact = {
+  id: string;
+  label: string;
+  state: "ok" | "warn" | "fail" | "info" | "unknown";
+  detail: string;
+  href: string;
+  link_label: string;
+};
+
+export type ReadinessFactsView = {
+  facts: ReadinessFact[];
+};
+
 /** One of the four steps between "nothing set up" and "this work can run". */
 export type ReadinessStep = {
   id: "connect" | "discover" | "choose" | "run";
@@ -8174,6 +8188,8 @@ export const contract = {
     request<GuideSection>(withQuery(`/api/guide/${encodeURIComponent(slug)}`, query)),
   health: () =>
     request<HealthView>("/api/health"),
+  getHealthFacts: () =>
+    request<ReadinessFactsView>("/api/health/facts"),
   listHooks: () =>
     request<HooksView>("/api/hooks"),
   getHost: () =>

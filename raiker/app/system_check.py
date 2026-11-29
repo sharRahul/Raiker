@@ -463,8 +463,9 @@ def installation_checks(
     runner, reason = NativeSandboxDriver(workspace_root).locate()
     checks.append(Check(
         "sandbox", "Governed command runner", "pass" if runner else "warn",
-        "Present and verified" if runner else (reason or "missing"),
-        "" if runner else "Commands in Build cannot run until it is restored. Reinstall Raiker.",
+        "Present and verified" if runner else runner_problem(reason),
+        "" if runner else runner_remedy(),
+        data={} if runner else {"reason_code": reason or "native_sandbox_artifact_missing"},
     ))
 
     from raiker.auth import os_keystore
@@ -490,3 +491,28 @@ def installation_checks(
 
     failed = [check.id for check in checks if check.state == "fail" and check.mandatory]
     return {"checks": [check.to_dict() for check in checks], "failed": failed, "ok": not failed}
+
+
+_RUNNER_PROBLEMS = {
+    "native_sandbox_artifact_missing": "Raiker's command runner is not installed",
+    "native_sandbox_runner_digest_missing": "Raiker's command runner has no recorded fingerprint",
+    "native_sandbox_runner_digest_mismatch": "Raiker's command runner does not match its recorded fingerprint",
+}
+
+
+def runner_problem(reason: str | None) -> str:
+    """The runner's absence in words; the reason code stays in the check's data."""
+    return _RUNNER_PROBLEMS.get(reason or "", "Raiker's command runner could not be verified")
+
+
+def runner_remedy() -> str:
+    """How to restore the runner: rebuild it in a source checkout, otherwise reinstall."""
+    from raiker.app.installation import detect_installation
+
+    try:
+        source = not detect_installation().packaged
+    except Exception:  # noqa: BLE001 - an unreadable installation is treated as installed.
+        source = False
+    if source:
+        return "Commands in Build cannot run until it is built: python scripts/build_native_runner.py"
+    return "Commands in Build cannot run until it is restored. Reinstall Raiker."

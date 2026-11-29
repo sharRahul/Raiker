@@ -8,7 +8,7 @@
  */
 import { api } from "./api";
 
-export const HELLO_LINE = "Hi, I'm Raiker. Let's set up three things, then do something useful. What should I call you?";
+export const HELLO_LINE = "Hi, I'm Raiker. Four short steps: your name, a model, this machine and how I'll ask. Then we do something useful. What should I call you?";
 export const MODEL_QUESTION = "Where should I think?";
 /** Voice spec §6.1 — optional; nothing is downloaded until the owner picks a profile. */
 export const VOICE_QUESTION = "Should I be able to listen and answer aloud, on this computer?";
@@ -31,20 +31,21 @@ export interface SetupExchange {
  */
 export function answeredExchanges(
   passed: readonly string[],
-  answers: { name: string; model: string | null; voice?: string | null },
+  answers: { name: string; model: string | null; voice?: string | null; posture?: string | null },
 ): SetupExchange[] {
   const exchanges: SetupExchange[] = [];
   if (passed.includes("welcome")) {
     exchanges.push({ id: "welcome", asked: HELLO_LINE, answered: answers.name.trim() || "Skipped" });
   }
-  if (passed.includes("voice")) {
-    exchanges.push({ id: "voice", asked: VOICE_QUESTION, answered: answers.voice ?? "Not now" });
-  }
   if (passed.includes("model")) {
     exchanges.push({ id: "model", asked: MODEL_QUESTION, answered: answers.model ?? "Decide later" });
   }
+  if (passed.includes("voice")) {
+    exchanges.push({ id: "voice", asked: VOICE_QUESTION, answered: answers.voice ?? "Not now" });
+  }
   if (passed.includes("privacy")) {
-    exchanges.push({ id: "privacy", asked: ASK_LINE, answered: "Standard" });
+    // The posture chosen on that step (RU-09), not a fixed word.
+    exchanges.push({ id: "privacy", asked: ASK_LINE, answered: answers.posture ?? "Ask first" });
   }
   return exchanges;
 }

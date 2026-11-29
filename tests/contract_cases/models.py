@@ -435,6 +435,7 @@ CASES: Cases = {
     ("PUT", "/api/setup"): plain("/api/setup", {"status": "in_progress", "stage": "model"}),
     ("POST", "/api/setup/backup/create"): _backup,
     ("GET", "/api/setup/system"): plain("/api/setup/system"),
+    ("GET", "/api/health/facts"): plain("/api/health/facts"),
     ("POST", "/api/setup/verify"): plain("/api/setup/verify", {}),
     ("GET", "/api/speech/runtime"): plain("/api/speech/runtime"),
     ("PUT", "/api/speech/runtime"): plain(

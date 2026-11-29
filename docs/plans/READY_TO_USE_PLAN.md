@@ -55,8 +55,8 @@ build is still owed for every item (the regular-use journeys in
 | RU-05 WSL2 and MXC options | Partly done | WSL2 is available and measured; MXC SDK 1.1.0's ProcessContainer passes eleven Windows probe observations ([evaluation](../architecture/NATIVE_SANDBOX_MIGRATION.md#windows-mxc-evaluation-2026-11-26)) | Production MXC adapter and lifecycle/resource-limit qualification before offering it |
 | RU-06 Ten families | Done | Families, lines and the unit test ([FIXED-1537](FIXED_ITEMS.md#fixed-1537--permissions-was-grouped-in-six-headings-an-owner-had-to-learn)); live sweep of every family at 1440 and 390 px (RT-PERM-SWEEP-01, 2026-11-26) | — |
 | RU-07 Three postures | Partly done | Per-conversation command grant on the approval card ([FIXED-1540](FIXED_ITEMS.md#fixed-1540--a-command-could-not-be-allowed-for-a-conversation-from-any-screen)); per-MCP-server *use without asking* ([FIXED-1562](FIXED_ITEMS.md#fixed-1562--a-trusted-mcp-server-could-only-be-used-by-allowing-every-server)); the three postures and their unit-tested mapping ([FIXED-1567](FIXED_ITEMS.md#fixed-1567--permissions-had-no-posture-only-sixty-rows-to-set-one-by-one)) | A Build journey in *Work in the sandbox* that asks only for `git push` |
-| RU-08 Health | Partly done | `raiker doctor` with each fix ([FIXED-1552](FIXED_ITEMS.md#fixed-1552--there-was-no-raiker-doctor)); **This machine** on Observability → *Health, in detail* ([FIXED-1564](FIXED_ITEMS.md#fixed-1564--the-health-page-did-not-show-this-machines-readiness)); sandbox, backups, embedding, voice, updates and always-on facts with the page that fixes each ([FIXED-1566](FIXED_ITEMS.md#fixed-1566--health-did-not-say-what-first-run-had-left-unset)); model and disk-and-memory facts in the same list ([FIXED-1574](FIXED_ITEMS.md#fixed-1574--health-did-not-say-whether-a-model-answers-or-the-disk-is-filling)) | `raiker doctor` printing the first-run facts too (BUG-364); fresh Windows pass done 2026-11-28 ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-fresh-windows-machine-ru-08-and-ru-09)) |
-| RU-09 Four-step first run | Partly done | Model step says which models suit numbers and code ([FIXED-1538](FIXED_ITEMS.md#fixed-1538--first-run-did-not-say-which-models-suit-numbers-and-code)) ; *This machine* facts and the *Posture* choice ([FIXED-1571](FIXED_ITEMS.md#fixed-1571--first-run-set-up-the-device-but-not-the-machine-and-never-asked-for-a-posture)) | A timed first useful answer under ten minutes on Windows and Linux (clean Windows reached Home 25 s after the account, without a model) |
+| RU-08 Health | **Done** | `raiker doctor` with each fix ([FIXED-1552](FIXED_ITEMS.md#fixed-1552--there-was-no-raiker-doctor)); **This machine** on Observability → *Health, in detail* ([FIXED-1564](FIXED_ITEMS.md#fixed-1564--the-health-page-did-not-show-this-machines-readiness)); sandbox, backups, embedding, voice, updates and always-on facts with the page that fixes each ([FIXED-1566](FIXED_ITEMS.md#fixed-1566--health-did-not-say-what-first-run-had-left-unset)); model and disk-and-memory facts in the same list ([FIXED-1574](FIXED_ITEMS.md#fixed-1574--health-did-not-say-whether-a-model-answers-or-the-disk-is-filling)); one list computed on the host for Health, first run and `raiker doctor` ([FIXED-1612](FIXED_ITEMS.md#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364)), the sandbox fact following the runner's probe ([FIXED-1614](FIXED_ITEMS.md#fixed-1614--first-run-called-the-command-sandbox-done-while-its-check-said-the-runner-was-missing)) | Fresh Windows (2026-11-28) and Linux (2026-11-29, [record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux)) showed exactly what first run left. None for RU-08 |
+| RU-09 Four-step first run | Partly done | Model step says which models suit numbers and code ([FIXED-1538](FIXED_ITEMS.md#fixed-1538--first-run-did-not-say-which-models-suit-numbers-and-code)); *This machine* facts and the *Posture* choice ([FIXED-1571](FIXED_ITEMS.md#fixed-1571--first-run-set-up-the-device-but-not-the-machine-and-never-asked-for-a-posture)); the four steps in RU-09's order on the progress line ([FIXED-1613](FIXED_ITEMS.md#fixed-1613--first-run-said-three-things-over-seven-steps)); a first useful answer on Linux in 6 min 10 s ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux)) | A timed first answer on a clean Windows machine (the clean VM reached Home 25 s after the account, without a model) |
 | RU-10 Keep or skip under the answer | Done | [FIXED-1539](FIXED_ITEMS.md#fixed-1539--a-memory-raiker-proposed-could-only-be-kept-from-memory), owner's words only ([FIXED-1548](FIXED_ITEMS.md#fixed-1548--a-sentence-the-model-invented-was-offered-to-keep-as-a-memory)); RT-1125-08 | — |
 | RU-11 Memory as a summary | Done | Summary, inline Edit/Forget, Use memory, saved conversation Incognito and local meaning setup; real embedding and four chat-turn conditions pass ([FIXED-1584](FIXED_ITEMS.md#fixed-1584--conversation-incognito-was-missing-and-goal-noticing-ignored-memory-opt-out)) | None for RU-11; clean-machine timing remains RU-09 |
 | RU-12 Remembers its own work | Done | Lessons from a project task's own command records, kept with Undo and recalled in that project unless its memory is disabled; the failing command's result carries the lesson ([FIXED-1585](FIXED_ITEMS.md#fixed-1585--raiker-did-not-remember-what-its-own-work-taught), [FIXED-1589](FIXED_ITEMS.md#fixed-1589--lessons-were-never-filed-or-recalled-in-a-real-project)); live three-task journey on Windows passes ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-28-ru-12-lessons-in-a-real-project)) | — |
@@ -217,12 +217,18 @@ Observability → *Health, in detail* opens on the same checks as **This
 machine** ([FIXED-1564](FIXED_ITEMS.md#fixed-1564--the-health-page-did-not-show-this-machines-readiness)), and lists the command sandbox, backups,
 embedding model, voice, updates and always-on host with the page that fixes
 each ([FIXED-1566](FIXED_ITEMS.md#fixed-1566--health-did-not-say-what-first-run-had-left-unset)).
+*Done 2026-11-29:* the facts are computed once on the host (`GET
+/api/health/facts`) and printed by Health, first run and `raiker doctor`
+([FIXED-1612](FIXED_ITEMS.md#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364)).
 
 **RU-09 · Four-step first run. P0, M.** *Account* → *Model* → *This machine*
 (command sandbox, local embedding model, backups, always-on) → *Posture*.
 Each but *Account* can be skipped and is listed on Health.
 *Done when* a first-time user reaches a first useful answer in under ten
 minutes on Windows and Linux.
+*Progress 2026-11-29:* the progress line shows the four steps in this order
+([FIXED-1613](FIXED_ITEMS.md#fixed-1613--first-run-said-three-things-over-seven-steps));
+Linux reached a real first answer in 6 min 10 s. Windows remains.
 
 ### D. Memory: ahead on control, behind on ease
 
@@ -388,6 +394,14 @@ chat. Release qualification still requires a live run on the published build.
   ([FIXED-1611](FIXED_ITEMS.md#fixed-1611--pause-did-not-freeze-a-sandboxed-command)).
   Model: the scripted local stand-in; no provider key.
 
+- **2026-11-29 (RU-08 and RU-09 on Linux)** — RU-08 done: Health, first run and
+  `raiker doctor` print one list computed on the host
+  ([FIXED-1612](FIXED_ITEMS.md#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364)).
+  RU-09's progress line shows its four steps in order
+  ([FIXED-1613](FIXED_ITEMS.md#fixed-1613--first-run-said-three-things-over-seven-steps)),
+  and a fresh Linux workspace reached a real first answer 6 min 10 s after the
+  account ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux));
+  the run also found FIXED-1614 and FIXED-1615. RU-09's Windows timing remains.
 - **2026-11-28 (fresh Windows VM)** — RU-08 and RU-09 measured on a clean
   Windows 11 Home machine: Health listed exactly what first run left unset
   (RT-FRESH-WIN-04); the tray's endless sign-in polling and `raiker doctor`'s

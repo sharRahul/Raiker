@@ -1,5 +1,69 @@
 # Fixed items
 
+## FIXED-1615 — The setup conversation misnamed the posture and a Fable model
+
+**Severity: Low. Area: First run / Models (RU-09). Status: Fixed 2026-11-29.**
+Found on the timed Linux first run (RT-RU09-LINUX-05): the answered *How I'll
+ask* step always read *Standard*, whatever posture was chosen, and the Anthropic
+model list showed `claude-fable-5-2` as *Claude Fable 5 2* beside *Haiku 5.5*.
+The exchange now answers with the posture chosen (*Ask first*, *Work in the
+sandbox* or *Read-only*), and Fable identifiers read like the other Claude
+families (*Fable 5.2*). Evidence: `web/src/lib/setupConversation.test.ts`
+(*answers the posture step with the posture chosen…*),
+`web/src/lib/modelPresentation.test.ts`; live run in
+[WEB_APP_LIVE_TEST](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux).
+
+## FIXED-1614 — First run called the command sandbox Done while its Check said the runner was missing
+
+**Severity: Medium. Area: Health / first run (RU-08). Status: Fixed 2026-11-29.**
+Found on the timed Linux first run (RT-RU09-LINUX-03/04): on a source checkout
+without the built `raiker-command-runner`, *Set up on this machine* read
+**Command sandbox — Done · Bubblewrap runs commands.** while the Check, two
+screens later, said *Governed command runner — native_sandbox_artifact_missing ·
+Reinstall Raiker.* The fact looked only at Bubblewrap; the view's own `enforced`
+(the runner's probe) was ignored, and the Check printed a reason code and a
+remedy that does not apply to a source checkout. The fact now fails when the
+boundary is not enforced (*Bubblewrap is installed, but Raiker's command runner
+is missing, so commands are refused.*), and the Check says *Raiker's command
+runner is not installed* — the code stays in its data — with *python
+scripts/build_native_runner.py* on a source checkout and *Reinstall Raiker*
+otherwise. Evidence: `tests/test_readiness_facts.py`
+(*bubblewrap_without_raikers_runner_is_not_done*,
+*the_runner_check_speaks_words_not_reason_codes*); Health re-captured live
+(*1 to fix · Command sandbox — needs a fix*).
+
+## FIXED-1613 — First run said three things over seven steps
+
+**Severity: Medium. Area: First run (RU-09). Status: Fixed 2026-11-29.**
+Found on the clean Windows VM (2026-11-28): first run opened with *Let's set up
+three things* above a seven-segment progress line (*Name · This device · Voice ·
+Model · Privacy · Check · Start*), while RU-09 specifies four steps, *Account →
+Model → This machine → Posture*. The screens now run in that order — name, model,
+the device, voice, the installation check, posture, start — and the progress
+line shows four steps however many screens each holds (`SETUP_STEPS` in
+`web/src/lib/firstRun.ts`); a desktop installation, which skips the device and
+the check, still shows four. The greeting reads *Four short steps: your name, a
+model, this machine and how I'll ask.* A row stored on a stage that has moved
+opens on the stage after it. Evidence: `web/src/lib/firstRun.test.ts`,
+`web/src/lib/views/ModelSetupView.test.ts` (rail of four, model step continues
+to *This machine*); live RT-RU09-LINUX-01…06.
+
+## FIXED-1612 — `raiker doctor` did not print the first-run facts (was BUG-364)
+
+**Severity: Medium. Area: Health / CLI (RU-08). Status: Fixed 2026-11-29.**
+Health's *Set up by first run* was computed in the browser
+(`web/src/lib/healthFacts.ts`) from eight endpoints, so `raiker doctor` could
+print only the machine checks and RU-08's one list existed in one place. The
+rules moved to the host (`raiker/app/readiness_facts.py`), reading each source
+with the same function its endpoint calls; `GET /api/health/facts` serves them,
+and Health, first run's *Set up on this machine* and `raiker doctor` (under
+*Set up by first run:*, with *Fix in Raiker:* and the page) all print that one
+list. `--json` adds `facts`. The browser keeps only the type. Evidence:
+`tests/test_readiness_facts.py` (the browser's rule cases ported, a fresh
+workspace read end to end, doctor's output); contract case for the route; live
+Health and doctor on the same workspace printed the same facts
+(RT-RU09-LINUX-07).
+
 ## FIXED-1611 — Pause did not freeze a sandboxed command
 
 **Severity: High. Area: Commands / goals (RU-14). Status: Fixed 2026-11-29.**
@@ -2823,6 +2887,10 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1615](#fixed-1615--the-setup-conversation-misnamed-the-posture-and-a-fable-model) | Low | First run / Models (RU-09) | Fixed 2026-11-29 |
+| [FIXED-1614](#fixed-1614--first-run-called-the-command-sandbox-done-while-its-check-said-the-runner-was-missing) | Medium | Health / first run (RU-08) | Fixed 2026-11-29 |
+| [FIXED-1613](#fixed-1613--first-run-said-three-things-over-seven-steps) | Medium | First run (RU-09) | Fixed 2026-11-29 |
+| [FIXED-1612](#fixed-1612--raiker-doctor-did-not-print-the-first-run-facts-was-bug-364) | Medium | Health / CLI (RU-08) | Fixed 2026-11-29 |
 | [FIXED-1611](#fixed-1611--pause-did-not-freeze-a-sandboxed-command) | High | Commands / goals (RU-14) | Fixed 2026-11-29 |
 | [FIXED-1610](#fixed-1610--pausing-a-goal-let-its-running-step-finish) | Medium | Goals / scheduler (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1609](#fixed-1609--pause-waited-for-a-running-command-to-finish) | Medium | Chat / Build / commands (RU-14) | Fixed 2026-11-28 |

@@ -33,7 +33,7 @@
     recommendedPath,
     nextStage,
     previousStage,
-    SETUP_STAGE_LABELS,
+    stepsFor,
     stagesFor,
     visibleStage,
   } from "../firstRun";
@@ -50,7 +50,7 @@
     saveOwnerName,
   } from "../setupConversation";
   import { handOffToChat } from "../chatHandoff";
-  import { healthFacts, type HealthFact } from "../healthFacts";
+  import type { HealthFact } from "../healthFacts";
   import { POSTURES, postureChanges, sandboxEnforced, type PostureId } from "../postures";
   import type { CommandSandboxView } from "../generated/apiContract";
   import { STARTERS } from "../starters";
@@ -61,7 +61,7 @@
   /** `desktop` when the installer already checked this computer (DIST-05). */
   let distribution = $state<string | null>(null);
   const stages = $derived(stagesFor(distribution));
-  const labels = SETUP_STAGE_LABELS;
+  const railSteps = $derived(stepsFor(stages));
   let setup: SetupState | null = $state(null);
   let profiles: ModelProfile[] = $state([]);
   let chatProfiles: ModelProfile[] = $state([]);
@@ -203,13 +203,13 @@
     await loadProfiles();
   }
 
-  /** Save the chosen default and go on to Privacy. */
+  /** Save the chosen default and go on to the next step (RU-09: This machine). */
   async function continueWithModel() {
     if (picked === null) return;
     const ref = pickedRef;
     await save({
       status: "in_progress",
-      stage: "privacy",
+      stage: after("model"),
       ...(ref ? { selected_profile_id: ref.profileId, selected_model: ref.model } : {}),
       model_deferred: false,
     });
@@ -218,7 +218,7 @@
   async function deferModel() {
     await save({
       status: "in_progress",
-      stage: "privacy",
+      stage: after("model"),
       model_deferred: picked === null,
     });
   }
@@ -387,6 +387,7 @@
       name: ownerName || nameDraft,
       model: picked,
       voice: voiceAnswer,
+      posture: POSTURES.find((p) => p.id === posture)?.label ?? null,
     }),
   );
   const before = (current: typeof stage) => previousStage(stages, current);
@@ -481,20 +482,17 @@
   });
   async function loadSetupFacts() {
     const read = <T,>(p: Promise<T>) => p.then((v) => v, () => null);
-    const [sandbox, backups, memory, host, approval] = await Promise.all([
+    const [sandbox, all, approval] = await Promise.all([
       read(api.commandSandbox()),
-      read(api.backups()),
-      read(api.memorySettings()),
-      read(api.host()),
+      read(api.healthFacts()),
       read(api.composerApprovalMode()),
     ]);
     sandboxView = sandbox;
     if (!postureTouched && approval?.approval_mode === "sandbox" && sandboxEnforced(sandbox)) {
       posture = "sandbox";
     }
-    setupFacts = healthFacts({ sandbox, backups, memory, voice: null, update: null, host }).filter((f) =>
-      FIRST_RUN_FACTS.includes(f.id),
-    );
+    // BUG-364 — the same list Health and `raiker doctor` print, from the host.
+    setupFacts = (all?.facts ?? []).filter((f) => FIRST_RUN_FACTS.includes(f.id));
   }
   const FACT_WORD: Record<string, string> = { ok: "Done", fail: "Needs setup", warn: "Recommended", info: "Optional", unknown: "Not read" };
 
@@ -595,14 +593,15 @@
         <button class="quiet skip" disabled={busy} onclick={() => void skipSetup()}>Skip setup</button>
       {/if}
     </div>
+    <!-- RU-09 — four steps on the rail, however many screens each holds. -->
     <ol class="stage-rail" aria-label="Setup progress">
-      {#each stages as railStage, index}
+      {#each railSteps as step (step.label)}
         <li
-          class:active={stage === railStage}
-          class:done={stages.indexOf(stage) > index}
-          aria-current={stage === railStage ? "step" : undefined}
+          class:active={step.stages.includes(stage)}
+          class:done={step.stages.every((s) => stages.indexOf(s) < stages.indexOf(stage))}
+          aria-current={step.stages.includes(stage) ? "step" : undefined}
         >
-          <span class="seg" aria-hidden="true"></span><strong>{labels[railStage]}</strong>
+          <span class="seg" aria-hidden="true"></span><strong>{step.label}</strong>
         </li>
       {/each}
     </ol>
@@ -817,7 +816,7 @@
           <!-- 2026-11-15 — with models on offer the way forward is choosing
                one: Continue is visible from the start and waits for it. -->
           {#if picked === null}
-            <span class="continue-hint" id="model-continue-hint" role="status">Choose a default model to continue to Privacy</span>
+            <span class="continue-hint" id="model-continue-hint" role="status">Choose a default model to continue</span>
           {/if}
           <button
             class="primary"
@@ -891,7 +890,7 @@
       <div class="actions">
         <button class="quiet" onclick={() => save({ stage: before("verify") })}>Back</button>
         <button class="quiet" disabled={verifying} onclick={() => void runVerification()}>Check again</button>
-        <button class="primary" disabled={busy || verifying} onclick={() => save({ status: "in_progress", stage: "finish" })}>{mandatoryFailed ? "Continue anyway" : "Continue"}</button>
+        <button class="primary" disabled={busy || verifying} onclick={() => save({ status: "in_progress", stage: after("verify") })}>{mandatoryFailed ? "Continue anyway" : "Continue"}</button>
       </div>
     {:else}
       <!-- QUI-W05 — the first task, in the same conversation. REM-LAUNCH-01:

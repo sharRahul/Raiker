@@ -5,6 +5,8 @@ describe("modelName", () => {
   it("turns provider model identifiers into concise product names", () => {
     expect(modelName("gemma4:31b-cloud")).toBe("Gemma 4:31B Cloud");
     expect(modelName("claude-haiku-4-5-20251001")).toBe("Haiku 4.5");
+    expect(modelName("claude-fable-5-2")).toBe("Fable 5.2");
+    expect(modelName("claude-fable-5")).toBe("Fable 5");
     expect(modelName("claude-opus-4-1-20250805")).toBe("Opus 4.1");
   });
 

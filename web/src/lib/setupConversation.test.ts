@@ -5,6 +5,12 @@ import { stubFetch } from "./test-helpers";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("answeredExchanges (QUI-W02 – W04)", () => {
+  it("answers the posture step with the posture chosen, in RU-09's order", () => {
+    const all = answeredExchanges(["welcome", "model", "voice", "privacy"], { name: "Rahul", model: "Haiku 5.5", voice: "Not now", posture: "Read-only" });
+    expect(all.map((e) => e.id)).toEqual(["welcome", "model", "voice", "privacy"]);
+    expect(all.at(-1)?.answered).toBe("Read-only");
+  });
+
   it("draws only the steps already passed, with what was chosen", () => {
     expect(answeredExchanges([], { name: "Rahul", model: null })).toEqual([]);
     expect(answeredExchanges(["welcome", "model"], { name: "Rahul", model: "Claude Haiku 4.5" })).toEqual([

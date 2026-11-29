@@ -3479,6 +3479,31 @@ connected on the old machine through **Models → An account I have**.
 
 Screenshots of each step were inspected at desktop size.
 
+## Result — 2026-11-29 (RU-08 and RU-09 timed first run on Linux)
+
+Ubuntu 26.04 (i7-13700K, 15 GB, no GPU), this change on `main` at `febae4ac`,
+served by `raiker-app --workspace <fresh> --port 8791 --no-browser` from the
+source checkout (no `raiker-command-runner` built). Driven with Playwright at
+1440 × 900 against a new workspace; the clock started on **Create a User
+Account**. The model was a real hosted one: an Anthropic key entered in the
+Model step's own secure field, then that key's workspace ID when Raiker asked
+for it. Wall-clock time includes about three minutes the script lost to its own
+selector retries; a person would be faster.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-RU09-LINUX-01 | Create the account | First run opens on the Hello step; the progress line shows four steps, *Account · Model · This machine · Posture*; the greeting names four steps | Pass, 2.5 s after the click |
+| RT-RU09-LINUX-02 | Model: **An account I have** → Anthropic key → **Add the workspace ID** | *Anthropic is connected*, 15 models listed; **Choose a model** → *Haiku 5.5*; **Continue** opens *This machine* | Pass. Found the *Claude Fable 5 2* label (FIXED-1615) |
+| RT-RU09-LINUX-03 | This machine: *What this computer can run* | Machine checks, then **Set up on this machine** from `GET /api/health/facts` | Pass for the list; **Fail, then fixed**: *Command sandbox — Done* while the runner was missing (FIXED-1614); after the fix it reads *needs a fix* |
+| RT-RU09-LINUX-04 | Voice **Not now** → *Checking your installation* | Every part checked, one real request to the chosen model | Pass: *Request to Haiku 5.5 — Anthropic can reach claude-haiku-5-5*. The runner row printed `native_sandbox_artifact_missing` and *Reinstall Raiker* (FIXED-1614 gives words and the source-checkout command) |
+| RT-RU09-LINUX-05 | Posture: **Ask first** (default) → **Continue** | *You're set. What should we do first?* | Pass; the answered step read *Standard* instead of the posture (FIXED-1615) |
+| RT-RU09-LINUX-06 | First useful answer: *Give me three concrete tips for planning a productive week.* | A real answer in Chat, kept as *Getting started* | **Pass: 6 min 10 s from the account** (first question sent at 6 min 07 s; the answer, three numbered tips addressed to the owner by name, followed in about 3 s, with a receipt naming Haiku 5.5). A second question answered in 2.8 s |
+| RT-RU09-LINUX-07 | Observability → *Health, in detail*, and `raiker doctor --workspace <same>` | The same *Set up by first run* list in both | Pass: Model ok (*claude-haiku-5-5 answers.*), Command sandbox *needs a fix*, Backups and Search by meaning *check*, Voice, Updates and Always-on *info*; doctor printed the same lines with *Fix in Raiker:* and the page |
+| RT-RU09-LINUX-08 | Screenshots | Account step rail, model chosen, first answer, Health after the fix | Taken and inspected (kept with the run, not committed) |
+
+RU-09's ten-minute bar is met on Linux. A timed answer on a clean Windows machine
+remains (the 2026-11-28 VM had no model).
+
 ## Result — 2026-11-29 (RU-14 live goal-step pause on Linux)
 
 Ubuntu (VirtualBox VM), `main` at `39ecebc0` plus this change, served by

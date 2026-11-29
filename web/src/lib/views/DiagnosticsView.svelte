@@ -14,7 +14,7 @@
   } from "../apiTypes";
   import type { RecoveryRowView, SetupSystemReadiness } from "../generated/apiContract";
   import { humanize, relativeTime } from "../format";
-  import { healthFacts, type HealthFact } from "../healthFacts";
+  import type { HealthFact } from "../healthFacts";
 
   let diag = $state<Diagnostics | null>(null);
   let loadError = $state<string | null>(null);
@@ -243,18 +243,12 @@
   /** RU-08 — what first run sets up, each with the page that fixes it. */
   let facts = $state<HealthFact[] | null>(null);
   async function loadFacts() {
-    const read = <T,>(p: Promise<T>) => p.then((v) => v, () => null);
-    const [models, system, sandbox, backups, memory, voice, update, host] = await Promise.all([
-      read(api.models()),
-      read(api.setupSystem()),
-      read(api.commandSandbox()),
-      read(api.backups()),
-      read(api.memorySettings()),
-      read(api.voiceStatus()),
-      read(api.hostUpdate()),
-      read(api.host()),
-    ]);
-    facts = healthFacts({ models, system, sandbox, backups, memory, voice, update, host });
+    // BUG-364 — the host computes the list, so Health and `raiker doctor` agree.
+    try {
+      facts = (await api.healthFacts()).facts;
+    } catch {
+      facts = [];
+    }
   }
   /** Mandatory machine requirements not met plus first-run facts that fail. */
   const toFix = $derived((machine?.blocking.length ?? 0) + (facts ?? []).filter((f) => f.state === "fail").length);
@@ -294,8 +288,8 @@
         {/if}
       </div>
       <p class="sub">
-        What first run sets up, and the checks it makes — measured here, sent nowhere. The machine
-        checks also print with <code class="mono">raiker doctor</code>.
+        What first run sets up, and the checks it makes — measured here, sent nowhere. Both lists
+        also print with <code class="mono">raiker doctor</code>.
       </p>
       <div class="machine-cols">
         <div class="machine-col">
@@ -312,7 +306,7 @@
                     <span class="machine-detail">{fact.detail}</span>
                   </div>
                   {#if fact.state !== "ok"}
-                    <a class="btn btn-ghost btn-sm machine-link" href={fact.href}>Open {fact.linkLabel}</a>
+                    <a class="btn btn-ghost btn-sm machine-link" href={fact.href}>Open {fact.link_label}</a>
                   {/if}
                 </li>
               {/each}

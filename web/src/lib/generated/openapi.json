@@ -29919,6 +29919,68 @@
         "title": "ReadCapabilities",
         "type": "object"
       },
+      "ReadinessFact": {
+        "description": "RU-08 — one first-run fact, with the page that fixes it.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "link_label": {
+            "title": "Link Label",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail",
+              "info",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "state",
+          "detail",
+          "href",
+          "link_label"
+        ],
+        "title": "ReadinessFact",
+        "type": "object"
+      },
+      "ReadinessFactsView": {
+        "properties": {
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/ReadinessFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "facts"
+        ],
+        "title": "ReadinessFactsView",
+        "type": "object"
+      },
       "ReadinessStep": {
         "description": "One of the four steps between \"nothing set up\" and \"this work can run\".",
         "properties": {
@@ -49261,6 +49323,25 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/api/health/facts": {
+      "get": {
+        "description": "RU-08 / BUG-364 — what first run sets up, each with the page that fixes it.\n\nThe one list Health, first run and ``raiker doctor`` print. Local reads only.\nVoice is read only for a local session, as ``/api/voice/status`` is.",
+        "operationId": "get_health_facts_api_health_facts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessFactsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Health Facts"
       }
     },
     "/api/hooks": {

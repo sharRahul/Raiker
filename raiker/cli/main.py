@@ -34,15 +34,17 @@ def _use_utf8_output() -> None:
 
 
 _MARK = {"pass": "ok  ", "warn": "warn", "fail": "FAIL", "info": "info"}
+_FACT_MARK = {"ok": "ok  ", "warn": "warn", "fail": "FAIL", "info": "info", "unknown": "n/a "}
 
 
 def doctor(argv: list[str]) -> int:
     """RU-08 — ``raiker doctor``: what this machine can do, and what to fix.
 
     The same local checks the first-run wizard reads (:func:`system_readiness`),
-    printed one per line with the fix beside anything that is not passing. It
-    contacts nothing and changes nothing; it exits 1 when a mandatory
-    requirement is not met, so a script can stop on it.
+    printed one per line with the fix beside anything that is not passing, then
+    the facts Health lists under *Set up by first run* (BUG-364) with the page
+    that fixes each. It contacts nothing and changes nothing; it exits 1 when a
+    mandatory machine requirement is not met, so a script can stop on it.
     """
     parser = argparse.ArgumentParser(
         prog="raiker doctor", description="Check this machine and say what to fix."
@@ -55,21 +57,35 @@ def doctor(argv: list[str]) -> int:
     parser.add_argument("--json", action="store_true", help="Print the checks as JSON.")
     args = parser.parse_args(argv)
     from raiker.app.launcher import default_workspace
+    from raiker.app.readiness_facts import gather_sources, readiness_facts
     from raiker.app.system_check import system_readiness
 
     # BUG-363 — the default was the current folder, so "Free storage … where
     # Raiker keeps data" measured whichever folder the terminal was in.
     workspace = Path(args.workspace) if args.workspace else default_workspace()
-    report = system_readiness(workspace.expanduser().resolve())
+    root = workspace.expanduser().resolve()
+    report = system_readiness(root)
+    facts = readiness_facts(gather_sources(root)) if root.exists() else []
     if args.json:
         import json
 
-        print(json.dumps(report, indent=2, default=str))
+        print(json.dumps({**report, "facts": facts}, indent=2, default=str))
         return 0 if report["ready"] else 1
+    print("This machine:")
     for check in report["checks"]:
         print(f"[{_MARK.get(check['state'], check['state'])}] {check['label']}: {check['detail']}")
         if check.get("remedy") and check["state"] in {"warn", "fail"}:
             print(f"       Fix: {check['remedy']}")
+    if facts:
+        print("")
+        print("Set up by first run:")
+        for fact in facts:
+            if fact["id"] == "disk-memory":
+                continue  # Already printed above as the memory and storage checks.
+            mark = _FACT_MARK.get(fact["state"], fact["state"])
+            print(f"[{mark}] {fact['label']}: {fact['detail']}")
+            if fact["state"] in {"warn", "fail"}:
+                print(f"       Fix in Raiker: {fact['link_label']} ({fact['href']})")
     if report["ready"]:
         print("Ready: every mandatory requirement is met.")
         return 0

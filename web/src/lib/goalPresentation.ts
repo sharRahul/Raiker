@@ -49,6 +49,15 @@ export const STEP_STATE_LABELS: Record<string, string> = {
   blocked: "Will not start",
 };
 
+/**
+ * A step's state as its line reads. While the goal is paused its running
+ * step's command is frozen, so the step reads *Paused*, never *Working*.
+ */
+export function stepStateLabel(step: { state: string }, goal: { status: string }): string {
+  if (goal.status === "paused" && step.state === "running") return "Paused";
+  return STEP_STATE_LABELS[step.state] ?? step.state;
+}
+
 export const STEP_REASONS: Record<string, string> = {
   needs_decision: "waiting for your decision",
   needs_answer: "waiting for your answer",

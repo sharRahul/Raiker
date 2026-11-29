@@ -16,6 +16,20 @@ The remaining requested work is still open:
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
+## Windows PC without virtualization — open RU run (2026-11-29)
+
+The development PC used for this run has WSL but no distribution, and
+`wsl --install -d Ubuntu` fails with `HCS_E_HYPERV_NOT_INSTALLED`: Hyper-V
+virtualization is not available, so no WSL2 sandbox can start. With the native
+restricted account still refused (RU-03), Raiker correctly falls back to
+*Ask first* and none of RU-03, RU-04, RU-05, RU-07 or RU-13 can be closed here:
+
+- **RU-07** needs an enforced sandbox for its Build-to-`git push` journey; run
+  it on a Windows PC with virtualization enabled, or close RU-03 first.
+- **RU-03** still needs its four account gaps and in-app setup;
+  **RU-05** the production MXC adapter; **RU-13** a supervised host with
+  logout/reboot evidence; **RU-04** a macOS 15 host.
+
 ## Fresh Windows machine — remaining findings (2026-11-28)
 
 Found on a clean Windows 11 Home VM (no Python, Node or WSL)
@@ -34,8 +48,8 @@ Found on a clean Windows 11 Home VM (no Python, Node or WSL)
 
 ## RU-14 live goal-step run — remaining findings (2026-11-29)
 
-- **A paused goal's step still reads *Working*.** While its command is frozen
-  the goal reads *Paused* but the step line says *Chat · Working*.
+- ~~A paused goal's step still reads *Working*.~~ Fixed as
+  [FIXED-1618](FIXED_ITEMS.md#fixed-1618--a-paused-goals-running-step-still-read-working).
 - **A loopback OpenAI-compatible model is *Outside the profile*.** Under
   *Private local* the stand-in on `127.0.0.1` answered, and the goal lists
   `generic-openai-compatible` as outside the profile.

@@ -1,5 +1,15 @@
 # Fixed items
 
+## FIXED-1618 — A paused goal's running step still read Working
+
+**Severity: Low. Area: Goals / Quiet UI. Status: Fixed 2026-11-29.** Found on
+the RU-14 live goal-step run: while Pause had frozen the step's command the
+goal read *Paused*, but the step line under it said *Chat · Working*. Work →
+Goals now reads a running step of a paused goal as *Paused*, so the goal and
+its step say the same thing; other step states are unchanged. Evidence:
+`stepStateLabel` in `web/src/lib/goalPresentation.ts` and its unit test;
+`svelte-check` reports no errors.
+
 ## FIXED-1617 — Web unit tests failed on a Windows machine outside the US locale
 
 **Severity: Low. Area: Tests / Windows. Status: Fixed 2026-11-29.** Found on

@@ -386,6 +386,13 @@ chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
 
+- **2026-11-29 (open RU run on Windows)** — RU-03, RU-04, RU-05, RU-07 and
+  RU-13 stay open: this PC cannot start WSL2 (no Hyper-V virtualization), so
+  no command sandbox is enforced and RU-07's journey cannot run
+  ([TO_BE_FIXED](TO_BE_FIXED.md#windows-pc-without-virtualization--open-ru-run-2026-11-29)).
+  A paused goal's running step now reads *Paused*
+  ([FIXED-1618](FIXED_ITEMS.md#fixed-1618--a-paused-goals-running-step-still-read-working)).
+
 - **2026-11-29 (RU-14 live on Linux)** — RU-14 **Done**. A goal step running a
   two-minute sandboxed command was paused 20 s in, stayed frozen with no output
   for 75 s (every process in state `T`), and on Resume continued from tick 21

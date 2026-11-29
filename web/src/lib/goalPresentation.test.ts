@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GoalView } from "./generated/apiContract";
-import { budgetLine, goalBadge, goalButtons, goalRefusal, homeGoalGroups, profileSummary, stepProgress } from "./goalPresentation";
+import { budgetLine, goalBadge, goalButtons, goalRefusal, homeGoalGroups, profileSummary, stepProgress, stepStateLabel } from "./goalPresentation";
+
+describe("stepStateLabel", () => {
+  it("reads Paused for a running step while its goal is paused", () => {
+    expect(stepStateLabel({ state: "running" }, { status: "paused" })).toBe("Paused");
+    expect(stepStateLabel({ state: "running" }, { status: "running" })).toBe("Working");
+    expect(stepStateLabel({ state: "done" }, { status: "paused" })).toBe("Finished");
+  });
+});
 
 function goal(over: Partial<GoalView>): GoalView {
   return {

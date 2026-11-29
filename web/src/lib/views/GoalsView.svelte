@@ -27,7 +27,6 @@
   import {
     ACTION_LABELS,
     STEP_REASONS,
-    STEP_STATE_LABELS,
     VALIDATOR_LABELS,
     budgetLine,
     evidenceLabel,
@@ -36,6 +35,7 @@
     goalRefusal,
     profileSummary,
     stepProgress,
+    stepStateLabel,
   } from "../goalPresentation";
   import { routeStateFromHash } from "../routeState";
   import { takeGoalDraft } from "../goalHandoff";
@@ -465,7 +465,7 @@
             {#each selected.steps as step (step.step_id)}
               <li>
                 <span class="step-title">{step.title}</span>
-                <span class="muted small">{step.surface === "build" ? "Build" : "Chat"} · {STEP_STATE_LABELS[step.state] ?? step.state}{step.reason && STEP_REASONS[step.reason] ? ` — ${STEP_REASONS[step.reason]}` : ""}</span>
+                <span class="muted small">{step.surface === "build" ? "Build" : "Chat"} · {stepStateLabel(step, selected)}{step.reason && STEP_REASONS[step.reason] ? ` — ${STEP_REASONS[step.reason]}` : ""}</span>
                 {#if step.depends_on.length}<span class="muted small">After {step.depends_on.map((d) => stepTitles.get(d) ?? d).join(", ")}</span>{/if}
                 {#if step.task_id}<a class="small" href={taskDetailHref(step.task_id)}>Open its task</a>{/if}
               </li>

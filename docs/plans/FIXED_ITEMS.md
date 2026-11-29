@@ -2924,6 +2924,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1618](#fixed-1618--a-paused-goals-running-step-still-read-working) | Low | Goals / Quiet UI | Fixed 2026-11-29 |
 | [FIXED-1617](#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale) | Low | Tests / Windows | Fixed 2026-11-29 |
 | [FIXED-1616](#fixed-1616--the-composer-said-standard-after-the-owner-chose-ask-first) | Low | Chat / first run (RU-09) | Fixed 2026-11-29 |
 | [FIXED-1615](#fixed-1615--the-setup-conversation-misnamed-the-posture-and-a-fable-model) | Low | First run / Models (RU-09) | Fixed 2026-11-29 |

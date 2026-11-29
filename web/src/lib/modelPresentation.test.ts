@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatCandidates, imageCandidates, modelName, profileModelName } from "./modelPresentation";
+import { chatCandidates, imageCandidates, modelName, profileModelName, rememberServedModelNames } from "./modelPresentation";
 
 describe("modelName", () => {
   it("turns provider model identifiers into concise product names", () => {
@@ -94,5 +94,14 @@ describe("profileModelName (E2E-2)", () => {
   it("names a llama.cpp slot for the model it serves, not its alias", () => {
     expect(profileModelName({ model: "Local GGUF", served_model_name: "Qwen3.5-9B" })).toBe("Qwen3.5-9B");
     expect(profileModelName({ model: "Local GGUF", served_model_name: null })).toBe("Local GGUF");
+  });
+});
+
+describe("served model names in every label (E2E-2)", () => {
+  it("names a slot alias for its served model once the profiles are read, and forgets it after", () => {
+    rememberServedModelNames([{ model: "Local GGUF", served_model_name: "Qwen3.5-9B" }]);
+    expect(modelName("Local GGUF")).toBe("Qwen3.5-9B");
+    rememberServedModelNames([]);
+    expect(modelName("Local GGUF")).toBe("Local GGUF");
   });
 });

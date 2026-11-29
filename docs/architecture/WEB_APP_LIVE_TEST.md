@@ -3551,6 +3551,8 @@ Raiker's CUDA llama.cpp build. Specs: `web/e2e/beta-gpu-local-live.spec.ts`
 | RU-J4 (local) | Build creates and tests `pricing.py` | ❌ no approval or outcome in the journey's wait (TO_BE_FIXED) |
 | RU-J5 (local) | Remember and recall in a new chat | not run (serial run stopped at RU-J4) |
 | RT-MODEL-NAME-01 | Models card, list and composer name the served model *Qwen3.5-9B*, not *Local GGUF* | ✅ after FIXED-1631 |
+| RT-MODEL-NAME-02 | Every label that holds only the alias (menus, receipts, defaults) names the served model, through `modelName()` learning slot names when profiles are read | ✅ unit-tested |
+| PL-3-REVOKE-01 | (owner at the PC) A fine-grained GitHub token entered by the owner; with `api.github.com` allowed and a read-only manifest, `getAuthenticatedUser` returns the owner's login. The owner revokes it on github.com: the next call gets 401 and marks the account `reauth_required`; the call after is refused locally with `connector_reauth_required` (GitHub is not asked again); Connections reads *Needs you to sign in again* with **Connect** (`output/e2e2/pl3-revoked.png`) | ✅. Wording found: *expired* and *No stored credential* for a revoked token (TO_BE_FIXED) |
 
 ## Result — 2026-11-29 (RU-13 supervised Windows host)
 

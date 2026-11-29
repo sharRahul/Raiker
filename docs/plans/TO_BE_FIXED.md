@@ -21,6 +21,10 @@ RTX 4080 SUPER) and connecting a GitHub token. Fixed in the same round:
 - **Read only hides the way to Permissions.** After choosing *Read only*, the
   card still says *Turn it on in Permissions* but *Open GitHub in Permissions*
   is gone.
+- **A revoked GitHub token is described as expired, and as absent.** After a
+  401 the card reads *The stored credential expired* and *No stored credential*,
+  while the vault still holds the revoked token. It should say GitHub refused
+  the credential and offer **Connect** (which it does).
 - **The release page has no `SHA256SUMS.txt`.** RU-01 asks for one; v0.9.0 keeps
   its checksums only in the `release-channel` workflow artifact.
 

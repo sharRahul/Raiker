@@ -1,5 +1,24 @@
+/**
+ * llama.cpp slot alias -> the library model it serves ("Local GGUF" ->
+ * "Qwen3.5-9B"), learnt each time the model profiles are read, so every label,
+ * menu and receipt that only holds the alias names the real model (E2E-2).
+ */
+const servedNames = new Map<string, string>();
+
+export function rememberServedModelNames(
+  profiles: readonly { model: string; served_model_name?: string | null }[] | null | undefined,
+): void {
+  servedNames.clear();
+  for (const profile of profiles ?? []) {
+    const served = (profile.served_model_name ?? "").trim();
+    if (served && profile.model) servedNames.set(profile.model, served);
+  }
+}
+
 /** Display labels for provider-owned identifiers; the raw identifier still goes to the API. */
 export function modelName(model: string): string {
+  const served = servedNames.get(model);
+  if (served) return served;
   // Routed catalogues often prefix the provider (for example
   // `meta-llama/Llama-3.3-70B-Instruct`). The provider has its own mark in the
   // picker, so keep the model portion concise.

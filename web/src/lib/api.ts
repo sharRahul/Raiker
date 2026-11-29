@@ -18,6 +18,7 @@ import type {
 import type { ApprovalMode } from "./approvalMode";
 import type { MemoryRecallMode } from "./memoryRecallMode";
 import { restoreSession } from "./api/auth";
+import { rememberServedModelNames } from "./modelPresentation";
 import { request, requestBlob } from "./api/core";
 // OPT-02 — every ordinary JSON operation's wrapper is generated
 // (scripts/api_contract.py); streams, downloads and the few calls that shape a
@@ -199,7 +200,11 @@ export const api = {
   // as damaged, where a drifted count only needed the conversation rebuild.
   rebuildTextIndexes: () => contract.rebuildTextIndexes(),
   removeDamagedVectors: () => contract.removeDamagedVectors(),
-  models: () => contract.getModels(),
+  models: async () => {
+    const view = await contract.getModels();
+    rememberServedModelNames(view.profiles);
+    return view;
+  },
   weeklyModelUsage: (refreshNative = false) =>
     contract.getWeeklyModelUsage(refreshNative ? { refresh_native: true } : {}),
   setWeeklyModelBudget: (profileId: string, tokenBudget: number | null) =>

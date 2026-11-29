@@ -25,6 +25,15 @@ RTX 4080 SUPER) and connecting a GitHub token. Fixed in the same round:
   401 the card reads *The stored credential expired* and *No stored credential*,
   while the vault still holds the revoked token. It should say GitHub refused
   the credential and offer **Connect** (which it does).
+- **SB-1: the Windows account boundary keeps three code gaps.** With logon
+  rights denied (SB-1-LOGON-01), `--account-status` still lists
+  `persistent_account_profile`, `explicit_descendant_acl`,
+  `explicit_allow_below_denied_drive` and `loopback_port_approximation`, and the
+  probe refuses before measuring. Needed in `account_windows.rs` and
+  `wfp_windows.rs`: delete and recreate the account profile after each task;
+  scan explicit allow ACEs under denied roots and drives and refuse or deny
+  them; match the loopback filter on the sandbox accounts rather than ports.
+  Each needs an adversarial test and one elevated run on the owner's PC.
 - **The release page has no `SHA256SUMS.txt`.** RU-01 asks for one; v0.9.0 keeps
   its checksums only in the `release-channel` workflow artifact.
 

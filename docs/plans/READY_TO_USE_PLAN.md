@@ -51,7 +51,7 @@ build is still owed for every item (the regular-use journeys in
 |---|---|---|---|
 | RU-01 Publish pre-releases | Partly done | [Raiker 0.9.0](https://github.com/sharRahul/Raiker/releases/tag/v0.9.0) published 2026-11-29 as a GitHub pre-release from green `main` (beta channel; Windows self-signed, Linux GPG, macOS unsigned); the updater accepts only `X.Y.Z`, so betas are `0.9.N` on the beta channel rather than `0.9.0-beta.N`; Getting started links to it | Clean installs on Windows 11 and Ubuntu 24.04 from the release page; `SHA256SUMS.txt` on the page |
 | RU-02 Update in place | Open | — | Update channel, Roll back, data kept across both |
-| RU-03 Windows sandbox without WSL2 | Partly done | WSL2 is used by itself when it is set up and the owner never chose ([FIXED-1563](FIXED_ITEMS.md#fixed-1563--windows-refused-every-command-until-the-owner-found-the-sandbox-setting)); commands, hooks and generated MCP servers run there on the distribution's `python3`/`node` ([FIXED-1560](FIXED_ITEMS.md#fixed-1560--with-wsl2-chosen-mcp-servers-and-hooks-still-had-no-boundary-on-windows)); a source checkout's Linux runner is documented in Troubleshooting | The restricted-account boundary stays refused until its four gaps close (per-account profile reset, explicit descendant ACLs, explicit allows below denied roots, loopback-port approximation); its setup in Raiker's first run |
+| RU-03 Windows sandbox without WSL2 | Partly done | WSL2 is used by itself when it is set up and the owner never chose ([FIXED-1563](FIXED_ITEMS.md#fixed-1563--windows-refused-every-command-until-the-owner-found-the-sandbox-setting)); commands, hooks and generated MCP servers run there on the distribution's `python3`/`node` ([FIXED-1560](FIXED_ITEMS.md#fixed-1560--with-wsl2-chosen-mcp-servers-and-hooks-still-had-no-boundary-on-windows)); a source checkout's Linux runner is documented in Troubleshooting | The restricted-account boundary stays refused until its three code gaps close (per-task profile reset, explicit descendant ACLs and explicit allows below denied drives, loopback-port approximation); logon rights are denied and verified on the owner's PC (SB-1-LOGON-01, 2026-11-29); its setup in Raiker's first run |
 | RU-04 Linux | **Done** | Bubblewrap enforced and the RU-J4 Build turn (create, test, change, test again) passing on an Ubuntu VM ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-16-regular-use-journeys-on-linux)); Health, Settings and the posture gate name the distribution's Bubblewrap install command when it is missing ([FIXED-1570](FIXED_ITEMS.md#fixed-1570--linux-without-bubblewrap-was-reported-as-sandboxed)) | macOS moved to RU-23, outside ready to use |
 | RU-05 WSL2 and MXC options | Partly done | WSL2 available and measured; Raiker's runner measures MXC with telemetry routing off ([FIXED-1620](FIXED_ITEMS.md#fixed-1620--mxc-could-only-be-measured-by-a-node-script-outside-raiker-with-microsofts-telemetry-on)) and runs commands, hooks and MCP servers in it once every check passes ([FIXED-1624](FIXED_ITEMS.md#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it)) | Programs under `C:\Program Files` (Git) do not start in MXC; terminals and allow-listed downloads in MXC |
 | RU-06 Ten families | Done | Families, lines and the unit test ([FIXED-1537](FIXED_ITEMS.md#fixed-1537--permissions-was-grouped-in-six-headings-an-owner-had-to-learn)); live sweep of every family at 1440 and 390 px (RT-PERM-SWEEP-01, 2026-11-26) | — |
@@ -391,6 +391,18 @@ turns, and RU-J5 checks the approved facts in Memory before recall in a new
 chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
+
+- **2026-11-29 (RU-01 published; E2E-2, PL-3, SB-1 with the owner)** —
+  [Raiker 0.9.0](https://github.com/sharRahul/Raiker/releases/tag/v0.9.0) is
+  the first GitHub pre-release (beta channel; Windows self-signed, Linux GPG,
+  macOS unsigned), after the release draft step was fixed (FIXED-1627). On the
+  owner's RTX 4080 a local Qwen3.5 9B ran RU-J1 and RU-J3 once three defects
+  were fixed (FIXED-1628–1630), and a served model is now named for what it is
+  everywhere (FIXED-1631). An owner-revoked GitHub token is caught on the first
+  401 and never retried (PL-3). The sandbox accounts' network and remote logon
+  rights are denied and verified (SB-1); three code gaps keep the boundary
+  refused. RU-J4 on the local model and the connection findings are in
+  [TO_BE_FIXED](TO_BE_FIXED.md#e2e-2-local-model-and-pl-3-github--found-2026-11-29).
 
 - **2026-11-29 (RU-13 Done on Linux)** — **Keep Raiker running** now turns
   lingering on and hands a desktop-started host to systemd, which it did not

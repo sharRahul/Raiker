@@ -115,6 +115,9 @@ stopped, and summarizes background work in flight.
 
 ## Start automatically at sign-in
 
+In Raiker, open the **Host** panel from the top bar and choose **Keep Raiker
+running**; **Stop keeping Raiker running** removes it again. From a terminal:
+
 ```bash
 raiker-app service install
 raiker-app service status
@@ -122,14 +125,17 @@ raiker-app service uninstall
 ```
 
 The service command uses the platform's user-level startup mechanism: launchd
-on macOS, `systemd --user` on Linux, and the Startup folder on Windows. It does
-not install a system-wide privileged service. Include `--workspace PATH` when
-the service should operate a non-default instance.
+on macOS, `systemd --user` on Linux, and a per-user Task Scheduler logon task
+named *Raiker host* on Windows. None needs administrator rights or installs a
+system-wide service. Include `--workspace PATH` when the service should operate
+a non-default instance.
 
-On Windows this starts Raiker at sign-in; it does not supervise a stopped
-process or keep it running after sign-out. **Restart** is unavailable for this
-registration: quit Raiker and open it again. Linux's user service stops at
-sign-out unless lingering is enabled; macOS's LaunchAgent runs while signed in.
+On Windows the task runs Raiker under a small supervisor: **Restart** starts it
+again at once, and a crash restarts it after a short pause (after five crashes
+in ten minutes it stops trying). Inspect it with `schtasks /query /tn "Raiker
+host"`. An older Startup-folder entry is removed when the task is installed.
+The task, like Linux's user service without lingering, runs while you are
+signed in; macOS's LaunchAgent runs while signed in.
 Full always-on setup and logout/reboot qualification remain in
 [RU-13](../plans/READY_TO_USE_PLAN.md#e-always-on-and-a-pause-that-really-pauses).
 

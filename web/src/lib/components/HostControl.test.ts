@@ -69,6 +69,29 @@ async function open(routes: Record<string, unknown>) {
   await fireEvent.click(await screen.findByRole("button", { name: /host/i }));
 }
 
+describe("HostControl keep running (RU-13)", () => {
+  it("registers the background host from the panel and says what it now does", async () => {
+    const fetch = stubFetch({
+      "GET /api/host": HOST,
+      "GET /api/host/update": update(),
+      "POST /api/host/service": {
+        ...HOST,
+        service: { ...HOST.service, registered: true, mechanism: "Windows logon task (supervised)" },
+        restartable: true,
+      },
+    });
+    render(HostControl);
+    await fireEvent.click(await screen.findByRole("button", { name: /host/i }));
+    expect(await screen.findByText(/Raiker stops when you quit it or sign out/)).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Keep Raiker running" }));
+    expect(await screen.findByText(/starts again after Restart or a crash/)).toBeTruthy();
+    expect(screen.getByTestId("host-service").textContent).toContain("Windows logon task (supervised)");
+    expect(screen.getByRole("button", { name: "Stop keeping Raiker running" })).toBeTruthy();
+    const call = fetch.mock.calls.find((args: unknown[]) => String(args[0]).includes("/api/host/service"));
+    expect(JSON.parse(String((call?.[1] as RequestInit | undefined)?.body))).toEqual({ action: "install" });
+  });
+});
+
 describe("HostControl install and updates", () => {
   it("explains why a Windows startup entry cannot restart the running host", async () => {
     await open({

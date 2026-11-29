@@ -465,6 +465,13 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _host_command(host_args: list[str]) -> list[str]:
+    """This launcher, started again without ``--supervise``, for the supervisor."""
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *host_args]
+    return [sys.executable, "-m", "raiker.app.launcher", *host_args]
+
+
 def main(argv: list[str] | None = None) -> int:
     _ensure_standard_streams()
     raw_args = list(sys.argv[1:] if argv is None else argv)
@@ -491,6 +498,12 @@ def main(argv: list[str] | None = None) -> int:
         from raiker.app.update_handoff import main as handoff_main
 
         return handoff_main(raw_args[1:])
+    if raw_args[:1] == ["--supervise"]:
+        # RU-13 — the Windows logon task runs this; it restarts the host on a
+        # Restart (exit 75) or a crash (raiker/app/supervisor.py).
+        from raiker.app.supervisor import supervise
+
+        return supervise(_host_command(raw_args[1:]))
     args = build_parser().parse_args(raw_args)
     if getattr(args, "command", None):
         return _run_command(args)

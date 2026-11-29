@@ -128,6 +128,23 @@
     trigger?.focus();
   }
 
+  // RU-13 — register the per-user host from here, not only from a terminal.
+  async function keepRunning(action: "install" | "uninstall") {
+    busy = true;
+    notice = null;
+    try {
+      host = await api.setHostService(action);
+      notice =
+        action === "install"
+          ? "Raiker now starts when you sign in and starts again after Restart or a crash."
+          : "Raiker no longer starts on its own.";
+    } catch (error) {
+      notice = error instanceof ApiError ? error.message : "That did not work. Nothing was changed.";
+    } finally {
+      busy = false;
+    }
+  }
+
   async function act(action: "pause" | "resume" | "quit" | "restart", confirm = false) {
     busy = true;
     notice = null;
@@ -210,12 +227,22 @@
           <dd data-testid="host-access">{accessLine(host.access)} <a href="#/settings?tab=security">Remote access</a></dd>
           {#if host.pid !== null}<dt>Process</dt><dd class="mono">{host.pid}{host.port !== null ? ` · port ${host.port}` : ""}</dd>{/if}
           <dt>Starts on its own</dt>
-          <dd>
+          <dd data-testid="host-service">
             {host.service.registered
               ? `Yes — ${host.service.mechanism}`
               : host.service.supported
-                ? `No — run “raiker-app service install” to register it with ${host.service.mechanism}`
+                ? "No — Raiker stops when you quit it or sign out."
                 : host.service.note}
+            {#if host.service.supported}
+              <button
+                type="button"
+                class="btn btn-soft btn-sm keep-running"
+                disabled={busy}
+                onclick={() => keepRunning(host?.service.registered ? "uninstall" : "install")}
+              >
+                {host.service.registered ? "Stop keeping Raiker running" : "Keep Raiker running"}
+              </button>
+            {/if}
           </dd>
           {#if host.service.registered && !host.restartable}
             <dt>Restart</dt>
@@ -321,6 +348,10 @@
 </div>
 
 <style>
+  .keep-running {
+    display: block;
+    margin-top: var(--space-2, 0.5rem);
+  }
   .host-wrap { position: relative; }
   .host-btn { padding: 0.35rem 0.55rem; gap: 0.35rem; font-size: var(--text-xs); }
   .host-state { text-transform: capitalize; }

@@ -180,6 +180,7 @@ export const api = {
   resumeHost: () => contract.resumeHost(),
   quitHost: (confirm = false) => contract.quitHost({ confirm }),
   restartHost: (confirm = false) => contract.restartHost({ confirm }),
+  setHostService: (action: "install" | "uninstall") => contract.setHostService({ action }),
   // ── Install provenance and the signed update channel (BUG-44) ──
   // The read is local only: opening the panel must never be a way to cause an
   // outbound request. The check is the one that asks, and only when the owner

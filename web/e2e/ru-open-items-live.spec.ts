@@ -88,7 +88,7 @@ test("RT-RU-OPEN-01 — real answer, preflight refusal without a phantom session
       await page.getByRole("button", { name: /^(Host status|Host:|Host$)/ }).click();
       const panel = page.getByRole("region", { name: "Host control" });
       await expect(panel.getByRole("button", { name: "Restart", exact: true })).toBeDisabled();
-      await expect(panel).toContainText("No — run");
+      await expect(panel).toContainText("No — Raiker stops when you quit it or sign out.");
       await capture(page, join(SHOTS, `host-${theme}-${width}.png`));
       await page.keyboard.press("Escape");
     }

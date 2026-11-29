@@ -12,7 +12,7 @@ operation answers with, and whether OpenAPI describes it (OPT-01/OPT-02 —
 * **deferred** — the body has no declared type; a test fails while any is.
 * **special** — a stream, a file or another non-JSON transport; hand-written.
 
-**574 operations: 555 verified, 0 eligible, 0 deferred, 19 special.**
+**575 operations: 556 verified, 0 eligible, 0 deferred, 19 special.**
 
 | Method | Path | Request | Response | Status | Why |
 |---|---|---|---|---|---|
@@ -254,6 +254,7 @@ operation answers with, and whether OpenAPI describes it (OPT-01/OPT-02 —
 | POST | `/api/host/quit` | StopHostRequest | HostActionResult | verified | declared by cast |
 | POST | `/api/host/restart` | StopHostRequest | HostActionResult | verified | declared by cast |
 | POST | `/api/host/resume` |  | HostActionResult | verified | declared by cast |
+| POST | `/api/host/service` | HostServiceRequest | HostView | verified | _payload |
 | GET | `/api/host/update` |  | UpdateStatusView | verified | declared by cast |
 | POST | `/api/host/update/apply` | ApplyUpdateRequest | UpdateApplyResult \| UpdateDeferred | verified | declared by cast \| declared by cast \| declared by cast \| declared by cast |
 | POST | `/api/host/update/check` |  | UpdateCheckResult | verified | declared by cast |

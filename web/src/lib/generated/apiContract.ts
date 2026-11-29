@@ -3324,6 +3324,10 @@ export type HostPathListing = {
   missing: boolean;
 };
 
+export type HostServiceRequest = {
+  action: "install" | "uninstall";
+};
+
 /** BUG-40 — state, in-flight work, and whether the host starts on its own. */
 export type HostView = {
   state: string;
@@ -8204,6 +8208,8 @@ export const contract = {
     call<HostActionResult>("POST", "/api/host/restart", { body }),
   resumeHost: () =>
     call<HostActionResult>("POST", "/api/host/resume"),
+  setHostService: (body: HostServiceRequest) =>
+    call<HostView>("POST", "/api/host/service", { body }),
   getUpdateStatus: () =>
     request<UpdateStatusView>("/api/host/update"),
   applyUpdate: (body: ApplyUpdateRequest) =>

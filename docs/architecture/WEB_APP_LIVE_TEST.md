@@ -3508,6 +3508,22 @@ RU-09's ten-minute bar is met on Windows and Linux. The run also found that
 three web unit tests failed on a Windows machine set to English (India)
 ([FIXED-1617](../plans/FIXED_ITEMS.md#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale)).
 
+## Result — 2026-11-29 (RU-13 supervised Windows host)
+
+On the Windows test PC (Windows 11 build 26300) from a source checkout, a host
+started with `raiker-app --no-browser --workspace <scratch> --port 8798`.
+Spec: `web/e2e/ru-13-keep-running-live.spec.ts`; RT-HOST-KEEP-03 was driven
+from a shell. The routine used local Ollama `qwen3.5:9b`; no API key was typed.
+Captures `ru-13-keep-running-off.png` and `ru-13-keep-running-on.png` were
+inspected.
+
+| Case | Check | Result |
+|---|---|---|
+| RT-HOST-KEEP-01 | Host panel reads *Starts on its own: No — Raiker stops when you quit it or sign out.* with **Restart** disabled; **Keep Raiker running** reads *Yes — Windows logon task (supervised)*, enables **Restart**, and `schtasks /query /tn "Raiker host"` shows the per-user logon task running `pythonw -m raiker.app.launcher --supervise …` as the owner; **Stop keeping Raiker running** removes it | ✅ |
+| RT-HOST-KEEP-02 | A routine due three minutes later, with every Raiker page closed, completes on schedule: `status` *completed*, `delivery_state` *delivered*, summary *routine ran.*, and a *Background task finished* notification | ✅ after one spec fix (its first check also matched the task's own description) |
+| RT-HOST-KEEP-03 | Started by `schtasks /run` (what sign-in does), the host answers in 4 s under the supervisor; `Stop-Process` on the host brings it back in 10 s with new processes; **Restart** (`POST /api/host/restart`) brings it back in 5 s with a new PID | ✅ |
+| RT-HOST-KEEP-04 | The host survives a Windows log-out and a reboot | Not run — needs the owner at the machine |
+
 ## Result — 2026-11-29 (RU-08 and RU-09 timed first run on Linux)
 
 Ubuntu 26.04 (i7-13700K, 15 GB, no GPU), this change on `main` at `febae4ac`,

@@ -61,6 +61,17 @@ def _registered(monkeypatch: Any) -> None:
     )
 
 
+def _fake_service_action(monkeypatch: Any) -> None:
+    """Keep Raiker running without touching this machine's real registration."""
+    import raiker.app.service as service
+
+    def fake(plan: Any, **_kwargs: Any) -> Any:
+        return service.ServiceActionResult(True, None, [], [], "Removed.")
+
+    monkeypatch.setattr(service, "install", fake)
+    monkeypatch.setattr(service, "uninstall", fake)
+
+
 # ── settings, guide, tray, instances ─────────────────────────────────────────
 
 
@@ -253,6 +264,9 @@ CASES: Cases = {
     ("POST", "/api/host/resume"): _host("/api/host/resume"),
     ("POST", "/api/host/quit"): patched(_host("/api/host/quit", {"confirm": True}), _no_stop),
     ("POST", "/api/host/restart"): patched(_host("/api/host/restart", {"confirm": True}), _registered),
+    ("POST", "/api/host/service"): patched(
+        _host("/api/host/service", {"action": "uninstall"}), _fake_service_action
+    ),
     ("GET", "/api/host/paths"): _host("/api/host/paths"),
     ("GET", "/api/host/update"): plain("/api/host/update"),
     ("POST", "/api/host/update/check"): plain("/api/host/update/check"),

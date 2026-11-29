@@ -25,7 +25,8 @@ from raiker.app.host import HostControl, process_is_alive
 from raiker.app.service import (
     APP_LABEL,
     UNIT_NAME,
-    WINDOWS_ENTRY,
+    WINDOWS_MECHANISM,
+    WINDOWS_TASK,
     install,
     registration,
     service_plan,
@@ -232,14 +233,35 @@ def test_linux_registers_a_user_unit_that_restarts_on_the_restart_status(tmp_pat
     assert plan.activate[-1] == ["systemctl", "--user", "enable", "--now", UNIT_NAME]
 
 
-def test_windows_registers_a_per_user_startup_entry(tmp_path: Path) -> None:
+def test_windows_registers_a_supervised_per_user_logon_task(tmp_path: Path) -> None:
     plan = service_plan(tmp_path, port=8765, os_name="windows", home=tmp_path / "home")
-    assert plan.path is not None and plan.path.name == WINDOWS_ENTRY
-    assert plan.path.parent.name == "Startup"
-    assert plan.contents.startswith("@echo off")
-    assert "--no-browser" in plan.contents
-    # The shell reads the Startup folder at sign-in; there is nothing to run.
+    assert plan.path is not None and plan.path.name == "raiker-host-task.xml"
+    assert plan.mechanism == WINDOWS_MECHANISM and plan.label == WINDOWS_TASK
+    assert "<LogonTrigger>" in plan.contents and "<RunLevel>LeastPrivilege</RunLevel>" in plan.contents
+    assert "--supervise --no-browser" in plan.contents
+    assert plan.encoding == "utf-16" and not plan.file_is_registration
+    # Another home is never registered with the owner's own Task Scheduler.
     assert plan.activate == [] and plan.deactivate == []
+
+
+def test_the_real_windows_plan_registers_and_removes_the_task_with_schtasks(tmp_path: Path) -> None:
+    from raiker.app.service import _windows_plan
+
+    plan = _windows_plan(tmp_path, ["raiker-app", "--no-browser", "--workspace", "w", "--port", "1"])
+    assert plan.activate == [["schtasks", "/create", "/tn", WINDOWS_TASK, "/xml", str(plan.path), "/f"]]
+    assert plan.deactivate == [["schtasks", "/delete", "/tn", WINDOWS_TASK, "/f"]]
+
+
+def test_a_task_schtasks_refused_is_not_left_behind_as_a_registration(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from raiker.app import service
+
+    plan = service._windows_plan(tmp_path, ["raiker-app", "--no-browser"])
+    monkeypatch.setattr(service, "run_all", lambda commands: ([], ["schtasks: Access is denied."]))
+    result = install(plan)
+    assert not result.ok and "did not accept" in result.message
+    assert plan.path is not None and not plan.path.exists()
 
 
 def test_an_unknown_platform_says_so_instead_of_inventing_a_daemon(tmp_path: Path) -> None:
@@ -270,13 +292,14 @@ def test_another_workspaces_startup_entry_does_not_register_this_host(tmp_path: 
     assert not registration(tmp_path / "first", port=9000, os_name="windows", home=home).registered
 
 
-def test_legacy_windows_startup_line_endings_still_identify_the_registered_host(tmp_path: Path) -> None:
+def test_installing_the_task_removes_an_older_startup_entry(tmp_path: Path) -> None:
     home = tmp_path / "home"
     plan = service_plan(tmp_path, port=8765, os_name="windows", home=home)
-    assert plan.path is not None
-    plan.path.parent.mkdir(parents=True)
-    # Earlier write_text calls translated an already-CRLF batch file again.
-    plan.path.write_bytes(plan.contents.replace("\r\n", "\r\r\n").encode())
+    (legacy,) = plan.legacy
+    legacy.parent.mkdir(parents=True)
+    legacy.write_text("@echo off", encoding="utf-8")
+    assert install(plan, activate=False).ok
+    assert not legacy.exists()
     assert registration(tmp_path, port=8765, os_name="windows", home=home).registered
 
 
@@ -284,6 +307,7 @@ def test_legacy_windows_startup_line_endings_still_identify_the_registered_host(
     ("systemd --user", True, True),
     ("launchd LaunchAgent (per-user)", True, True),
     ("Windows per-user startup", True, False),
+    ("Windows logon task (supervised)", True, True),
     ("systemd --user", False, False),
 ])
 def test_registration_distinguishes_startup_from_restart(
@@ -381,7 +405,7 @@ def test_keeping_data_removes_the_registration_and_nothing_else(tmp_path: Path) 
     assert plan.service_registered
     done = "\n".join(apply_uninstall(plan, workspace, os_name="windows", home=home))
 
-    assert "Removed the Windows per-user startup registration." in done
+    assert "Removed the Windows logon task (supervised) registration." in done
     assert (workspace / "keep.txt").read_text(encoding="utf-8") == "mine"
 
 

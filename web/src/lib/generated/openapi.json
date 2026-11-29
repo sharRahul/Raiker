@@ -16945,6 +16945,24 @@
         "title": "HostPathListing",
         "type": "object"
       },
+      "HostServiceRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "install",
+              "uninstall"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "HostServiceRequest",
+        "type": "object"
+      },
       "HostView": {
         "description": "BUG-40 — state, in-flight work, and whether the host starts on its own.",
         "properties": {
@@ -49567,6 +49585,45 @@
           }
         },
         "summary": "Resume Host"
+      }
+    },
+    "/api/host/service": {
+      "post": {
+        "description": "RU-13 — **Keep Raiker running**: register (or remove) the per-user host.\n\nThe same plan ``raiker-app service install`` writes, so the panel and the\ncommand can never describe different registrations. Per-user and without\nelevation on every platform; loopback only, like Restart.",
+        "operationId": "set_host_service_api_host_service_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HostServiceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Host Service"
       }
     },
     "/api/host/update": {

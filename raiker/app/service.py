@@ -15,17 +15,19 @@ Platform      Mechanism                                    Activated with
 ============  ===========================================  ================================
 macOS         ``launchd`` LaunchAgent (per-user)            ``launchctl bootstrap gui/<uid>``
 Linux         ``systemd --user`` unit                       ``systemctl --user enable --now``
-Windows       per-user Startup folder entry                 the shell, at sign-in
+Windows       per-user Task Scheduler logon task            ``schtasks /create /xml``
 ============  ===========================================  ================================
 
-The Windows choice deserves its reason. The design asks for "per-user
-background/startup registration for a desktop host", and both the ``Run``
-registry value and the Startup folder satisfy it. The Startup folder is used
-because it makes install, inspect and uninstall the same three operations as the
-other two platforms — write a file, read a file, delete a file — with nothing
-hiding in a registry hive that an uninstall could miss. The Windows *service*
-path in the design belongs to the explicitly-configured shared host, which is a
-separate, administrator-initiated decision and not what ``raiker-app`` does.
+The Windows choice deserves its reason (RU-13). A Startup folder entry starts
+the host at sign-in but supervises nothing: **Restart** (exit 75) or a crash left
+the host stopped. A per-user logon task needs no elevation, is inspected and
+removed with the system's own ``schtasks``, and runs ``raiker-app --supervise``
+(``raiker/app/supervisor.py``), which restarts the host on 75 and on a crash.
+The task definition is also kept as a file, so install, inspect and uninstall
+stay the same three operations as on the other two platforms. A Startup entry
+from an older Raiker is removed when the task is installed. The Windows
+*service* path in the design belongs to the explicitly-configured shared host,
+which is a separate, administrator-initiated decision.
 
 Everything is per-user. Nothing here writes outside the invoking user's own home
 directory, asks for elevation, or registers a system-wide daemon; a shared host
@@ -49,6 +51,8 @@ from raiker.contracts.views import View
 APP_LABEL = "com.raiker.host"
 UNIT_NAME = "raiker.service"
 WINDOWS_ENTRY = "Raiker.cmd"
+WINDOWS_TASK = "Raiker host"
+WINDOWS_MECHANISM = "Windows logon task (supervised)"
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,11 @@ class ServicePlan:
     activate: list[list[str]]
     deactivate: list[list[str]]
     note: str
+    encoding: str = "utf-8"
+    legacy: tuple[Path, ...] = ()
+    # False where the definition does nothing until the manager accepts it
+    # (Windows: a task XML schtasks refused starts nothing at sign-in).
+    file_is_registration: bool = True
 
     def described_activation(self) -> str:
         """The activation commands as the owner would type them."""
@@ -89,7 +98,7 @@ class ServiceRegistration(View):
     def can_restart(self) -> bool:
         """Whether this registration's manager restarts an exit with status 75."""
         return self.registered and self.mechanism in {
-            "systemd --user", "launchd LaunchAgent (per-user)",
+            "systemd --user", "launchd LaunchAgent (per-user)", WINDOWS_MECHANISM,
         }
 
 
@@ -139,7 +148,7 @@ def service_plan(
     if name == "linux":
         return _linux_plan(root, command, target)
     if name == "windows":
-        return _windows_plan(root, command)
+        return _windows_plan(root, command, real_home=home is None)
     return ServicePlan(
         supported=False,
         mechanism="none",
@@ -253,8 +262,29 @@ WantedBy=default.target
     )
 
 
-def _windows_plan(home: Path, command: list[str]) -> ServicePlan:
-    path = (
+def _windows_user() -> str:
+    user = os.environ.get("USERNAME", "")
+    domain = os.environ.get("USERDOMAIN", "")
+    return f"{domain}\\{user}" if domain and user else user
+
+
+def _windows_supervised(command: list[str]) -> list[str]:
+    """The task's command: the launcher with ``--supervise`` before the host's arguments.
+
+    A source checkout runs ``pythonw`` where it exists, so signing in does not
+    open a console window for the host.
+    """
+    if getattr(sys, "frozen", False):
+        return [command[0], "--supervise", *command[1:]]
+    python = Path(sys.executable)
+    windowless = python.with_name("pythonw.exe")
+    interpreter = str(windowless) if windowless.is_file() else str(python)
+    host_args = command[command.index("--no-browser"):]
+    return [interpreter, "-m", "raiker.app.launcher", "--supervise", *host_args]
+
+
+def _windows_plan(home: Path, command: list[str], *, real_home: bool = True) -> ServicePlan:
+    startup = (
         home
         / "AppData"
         / "Roaming"
@@ -265,22 +295,73 @@ def _windows_plan(home: Path, command: list[str]) -> ServicePlan:
         / "Startup"
         / WINDOWS_ENTRY
     )
-    quoted = " ".join(f'"{part}"' if " " in part else part for part in command)
-    contents = f"@echo off\r\nstart \"Raiker\" /b {quoted}\r\n"
+    path = home / "AppData" / "Local" / "Raiker" / "raiker-host-task.xml"
+    supervised = _windows_supervised(command)
+    arguments = subprocess.list2cmdline(supervised[1:])
+    user = escape(_windows_user())
+    # A source checkout's `-m raiker...` must import this checkout, not
+    # whatever a virtualenv's editable install points at.
+    working = (
+        ""
+        if getattr(sys, "frozen", False)
+        else "\n      " + f"<WorkingDirectory>{escape(str(Path(__file__).resolve().parents[2]))}</WorkingDirectory>"
+    )
+    contents = f"""<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>Keeps Raiker running for you after sign-in and restarts it when it stops (raiker-app service).</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <LogonTrigger>
+      <Enabled>true</Enabled>
+      <UserId>{user}</UserId>
+    </LogonTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <UserId>{user}</UserId>
+      <LogonType>InteractiveToken</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>3</Count>
+    </RestartOnFailure>
+    <Enabled>true</Enabled>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>{escape(supervised[0])}</Command>
+      <Arguments>{escape(arguments)}</Arguments>{working}
+    </Exec>
+  </Actions>
+</Task>
+"""
     return ServicePlan(
         supported=True,
-        mechanism="Windows per-user startup",
-        label=WINDOWS_ENTRY,
+        mechanism=WINDOWS_MECHANISM,
+        label=WINDOWS_TASK,
         path=path,
         contents=contents,
-        # The shell reads the Startup folder at sign-in; there is no separate
-        # activation step, and removing the file is the whole uninstall.
-        activate=[],
-        deactivate=[],
+        # Task Scheduler registers tasks for the signed-in user only; a plan for
+        # another home (tests, an uninstall preview) must not touch it.
+        activate=[["schtasks", "/create", "/tn", WINDOWS_TASK, "/xml", str(path), "/f"]] if real_home else [],
+        deactivate=[["schtasks", "/delete", "/tn", WINDOWS_TASK, "/f"]] if real_home else [],
         note=(
-            "Starts when you sign in to Windows, as you. A shared host is a "
-            "Windows service and a separate, administrator-made decision."
+            "Starts when you sign in to Windows, as you, and starts again after "
+            "Restart or a crash. A shared host is a Windows service and a "
+            "separate, administrator-made decision."
         ),
+        encoding="utf-16",
+        legacy=(startup,),
+        file_is_registration=False,
     )
 
 
@@ -299,11 +380,15 @@ def registration(
     try:
         registered = bool(
             plan.path is not None
-            and plan.path.read_bytes().decode("utf-8").replace("\r\r\n", "\n").replace("\r\n", "\n")
+            and plan.path.read_bytes().decode(plan.encoding).replace("\r\r\n", "\n").replace("\r\n", "\n")
             == plan.contents.replace("\r\n", "\n")
         )
     except (OSError, UnicodeError):
         registered = False
+    if registered and not plan.file_is_registration and home is None and detect_os() == "windows":
+        # The file is only the definition; the task must exist for it to run.
+        _ran, failed = run_all([["schtasks", "/query", "/tn", plan.label]])
+        registered = not failed
     return ServiceRegistration(
         supported=plan.supported,
         registered=registered,
@@ -337,8 +422,19 @@ def install(plan: ServicePlan, *, activate: bool = True) -> ServiceActionResult:
     if not plan.supported or plan.path is None:
         return ServiceActionResult(False, None, [], [], plan.note)
     plan.path.parent.mkdir(parents=True, exist_ok=True)
-    plan.path.write_text(plan.contents, encoding="utf-8", newline="")
+    plan.path.write_text(plan.contents, encoding=plan.encoding, newline="")
     ran, failed = ([], []) if not activate else run_all(plan.activate)
+    if failed and not plan.file_is_registration:
+        plan.path.unlink(missing_ok=True)
+        return ServiceActionResult(
+            False, None, ran, failed,
+            f"{plan.mechanism} did not accept the registration ({'; '.join(failed)}).",
+        )
+    if not failed:
+        # An older registration (the Windows Startup entry) would start a
+        # second, unsupervised host at sign-in.
+        for old in plan.legacy:
+            old.unlink(missing_ok=True)
     message = (
         f"Registered with {plan.mechanism}."
         if not failed
@@ -355,8 +451,10 @@ def uninstall(plan: ServicePlan) -> ServiceActionResult:
     if not plan.supported or plan.path is None:
         return ServiceActionResult(False, None, [], [], plan.note)
     ran, failed = run_all(plan.deactivate)
-    existed = plan.path.is_file()
+    existed = plan.path.is_file() or any(old.is_file() for old in plan.legacy)
     plan.path.unlink(missing_ok=True)
+    for old in plan.legacy:
+        old.unlink(missing_ok=True)
     message = (
         f"Removed the {plan.mechanism} registration."
         if existed

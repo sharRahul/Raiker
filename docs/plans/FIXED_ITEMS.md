@@ -1,5 +1,30 @@
 # Fixed items
 
+## FIXED-1619 — Windows could not keep Raiker running or restart it, and setup needed a terminal
+
+**Severity: High. Area: Host lifecycle (RU-13). Status: Fixed 2026-11-29.**
+On Windows the background registration was a Startup folder entry: it started
+the host at sign-in and supervised nothing, so **Restart** was refused and a
+crashed host stayed down. Registering it at all meant typing
+`raiker-app service install`. Windows now registers a per-user Task Scheduler
+logon task, *Raiker host* (no elevation, `LeastPrivilege`, removed with
+`schtasks /delete`), whose action is `raiker-app --supervise`: a small
+supervisor (`raiker/app/supervisor.py`) that starts the host again at once on
+exit 75 (**Restart**), after a growing pause on a crash, and gives up after five
+crashes in ten minutes so a host that cannot start does not spin. A task
+`schtasks` refuses is not reported as registered, status checks the task
+exists, and an older Startup entry is removed so two hosts never start. The
+Host panel offers **Keep Raiker running** / **Stop keeping Raiker running**
+(`POST /api/host/service`, loopback only, the same plan the command writes).
+Evidence: `tests/test_app_supervisor.py`, `tests/test_app_lifecycle.py`,
+`tests/contract_cases/host.py`, `HostControl.test.ts` (*registers the background
+host from the panel…*); live RT-HOST-KEEP-01/02/03 on the Windows test PC
+([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-13-supervised-windows-host)):
+the button registered the task, a killed host was back in 10 s, **Restart**
+was back in 5 s with a new process, and a routine due three minutes later ran,
+was delivered and notified with no Raiker page open. Log-out and reboot
+survival is not yet recorded.
+
 ## FIXED-1618 — A paused goal's running step still read Working
 
 **Severity: Low. Area: Goals / Quiet UI. Status: Fixed 2026-11-29.** Found on
@@ -2924,6 +2949,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1619](#fixed-1619--windows-could-not-keep-raiker-running-or-restart-it-and-setup-needed-a-terminal) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1618](#fixed-1618--a-paused-goals-running-step-still-read-working) | Low | Goals / Quiet UI | Fixed 2026-11-29 |
 | [FIXED-1617](#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale) | Low | Tests / Windows | Fixed 2026-11-29 |
 | [FIXED-1616](#fixed-1616--the-composer-said-standard-after-the-owner-chose-ask-first) | Low | Chat / first run (RU-09) | Fixed 2026-11-29 |

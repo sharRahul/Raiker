@@ -451,6 +451,7 @@ VERIFIED: frozenset[tuple[str, str]] = frozenset(
         ("POST", "/api/host/quit"),
         ("POST", "/api/host/restart"),
         ("POST", "/api/host/resume"),
+        ("POST", "/api/host/service"),
         ("POST", "/api/host/update/apply"),
         ("POST", "/api/host/update/check"),
         ("POST", "/api/hugging-face/download"),

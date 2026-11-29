@@ -30,7 +30,7 @@ import os
 import signal
 from contextlib import suppress
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import Field
@@ -196,6 +196,40 @@ async def restart_host(
     _schedule_stop(request, RESTART_EXIT_CODE)
     restarting = cast(HostActionResult, {"ok": True, "restarting": True, **view})
     return serialize_dto(restarting)
+
+
+class HostServiceRequest(StrictRequest):
+    action: Literal["install", "uninstall"]
+
+
+@router.post("/api/host/service")
+async def set_host_service(
+    body: HostServiceRequest,
+    request: Request,
+    _auth_data: tuple[ApiSession, Principal] = Depends(_auth),
+) -> dict[str, Any]:
+    """RU-13 — **Keep Raiker running**: register (or remove) the per-user host.
+
+    The same plan ``raiker-app service install`` writes, so the panel and the
+    command can never describe different registrations. Per-user and without
+    elevation on every platform; loopback only, like Restart.
+    """
+    from raiker.app.service import install, service_plan, uninstall  # noqa: PLC0415
+
+    _require_loopback(request)
+    plan = service_plan(_control(request).workspace_root, port=_port(request))
+    if not plan.supported:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"ok": False, "reason_code": "service_unsupported", "message": plan.note},
+        )
+    result = await asyncio.to_thread(install if body.action == "install" else uninstall, plan)
+    if not result.ok:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={"ok": False, "reason_code": "service_not_accepted", "message": result.message},
+        )
+    return serialize_dto(_payload(request))
 
 
 def _schedule_stop(request: Request, exit_code: int) -> None:

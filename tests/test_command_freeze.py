@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from raiker.execution.commands import CommandState
 from raiker.execution.commands.runner import MemoryCommandSink, StreamingCommandRunner
 from tests.test_command_runner import request
@@ -21,10 +23,16 @@ PARENT = (
 )
 
 
-def _start(tmp_path: Path, n: int, timeout: float = 60.0):  # type: ignore[no-untyped-def]
+# FIXED-1611 — the same parent, but its child starts a session of its own, as
+# Bubblewrap's ``--new-session`` does for the sandboxed program, so a signal to
+# the command's process group alone never reaches it.
+OWN_SESSION_PARENT = PARENT.replace("sys.argv[1]])", "sys.argv[1]],start_new_session=True)")
+
+
+def _start(tmp_path: Path, n: int, timeout: float = 60.0, parent: str = PARENT):  # type: ignore[no-untyped-def]
     ticks = tmp_path / "ticks.txt"
     ticks.write_text("")
-    script = PARENT.format(child=CHILD.format(n=n), n=n)
+    script = parent.format(child=CHILD.format(n=n), n=n)
     sink = MemoryCommandSink()
     running = StreamingCommandRunner().start(
         request(tmp_path, timeout_seconds=timeout),
@@ -54,6 +62,20 @@ def test_pause_freezes_parent_and_child_and_resume_finishes(tmp_path: Path) -> N
     assert running.wait(timeout=30) is CommandState.SUCCEEDED
     assert ticks.read_text() == "p" * 40 and child.read_text() == "c" * 40
     assert "done" in sink.stdout_text
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX sessions")
+def test_pause_freezes_a_child_that_left_the_process_group(tmp_path: Path) -> None:
+    running, ticks, _sink = _start(tmp_path, n=40, parent=OWN_SESSION_PARENT)
+    assert running.pause() is True
+    time.sleep(0.3)
+    child = tmp_path / "ticks.txt.c"
+    frozen = child.read_text()
+    time.sleep(1.0)
+    assert child.read_text() == frozen, "a child in its own session kept running while paused"
+    assert running.resume() is True
+    assert running.wait(timeout=30) is CommandState.SUCCEEDED
+    assert ticks.read_text() == "p" * 40 and child.read_text() == "c" * 40
 
 
 def test_a_command_frozen_past_the_limit_is_stopped_and_reported(tmp_path: Path) -> None:

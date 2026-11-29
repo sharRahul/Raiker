@@ -1,5 +1,19 @@
 # Fixed items
 
+## FIXED-1611 — Pause did not freeze a sandboxed command
+
+**Severity: High. Area: Commands / goals (RU-14). Status: Fixed 2026-11-29.**
+Found live on Linux (RT-PAUSE-GOAL-02): pausing a goal whose step was running a
+two-minute command under Bubblewrap stopped the runner and the outer `bwrap`
+but not the program itself, which kept writing output while the goal read
+*Paused*. `bwrap --new-session` gives the sandboxed program its own session and
+process group, so `SIGSTOP` to the command's group never reached it. Freeze and
+thaw now also signal every descendant of the command, found by parent id
+(`/proc` on Linux, `ps` elsewhere), in two passes so a process forked during the
+first is caught. Evidence: `tests/test_command_freeze.py::test_pause_freezes_a_child_that_left_the_process_group`
+(fails before the change), and the live re-run RT-PAUSE-GOAL-02…04 in
+[WEB_APP_LIVE_TEST](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-14-live-goal-step-pause-on-linux).
+
 ## FIXED-1610 — Pausing a goal let its running step finish
 
 **Severity: Medium. Area: Goals / scheduler (RU-14). Status: Fixed 2026-11-28.**
@@ -13,8 +27,8 @@ continuation pass picks up as the same turn rather than running the step again.
 A step that pauses again after resuming parks again.
 Evidence: `tests/test_goal_step_pause.py` (the step's turn control and its frozen
 command, Resume before parking, park → paused → Resume → continued once and
-never resubmitted, and a second pause). Not yet seen live: see RU-14 in
-[TO_BE_FIXED](TO_BE_FIXED.md#open-ru-qualification--review-2026-11-28).
+never resubmitted, and a second pause). Seen live 2026-11-29 with FIXED-1611:
+[record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-14-live-goal-step-pause-on-linux).
 
 ## FIXED-1609 — Pause waited for a running command to finish
 

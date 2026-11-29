@@ -15,7 +15,6 @@ The remaining requested work is still open:
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
 | RU-09 | Timed clean-machine first useful answer on Windows and Linux. A clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer; the timed answer and the Linux pass remain. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
-| RU-14 | Built: Chat and Build turn parking (FIXED-1599, FIXED-1604), command freezing with the 30-minute limit (FIXED-1608), Pause freezing the turn's running command (FIXED-1609) and Pause for goal steps (FIXED-1610). Not Done until its own test runs live: a goal step running a two-minute command, paused, frozen with no further output, and finishing on Resume with the uninterrupted result — on a machine with a command sandbox and a model (this Windows Home VM has neither WSL2 nor a key it may use). Also open: freezing under the native Windows sandbox account's runner and supervised background runs; `cgroup.freeze` on Linux for a command that leaves its process group; macOS. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
 ## Fresh Windows machine — remaining findings (2026-11-28)
@@ -37,6 +36,24 @@ Found on a clean Windows 11 Home VM (no Python, Node or WSL)
 - **Credential protection is off in a source checkout.** `keyring` is not in
   the `dev` extra, so Windows Data Protection is unused and a source-checkout
   `mypy` reports two missing-import errors in `raiker/auth/os_keystore.py`.
+
+## RU-14 live goal-step run — remaining findings (2026-11-29)
+
+- **A paused goal's step still reads *Working*.** While its command is frozen
+  the goal reads *Paused* but the step line says *Chat · Working*.
+- **A loopback OpenAI-compatible model is *Outside the profile*.** Under
+  *Private local* the stand-in on `127.0.0.1` answered, and the goal lists
+  `generic-openai-compatible` as outside the profile.
+- **A plain step instruction was flagged as injected.** *Run the tick command:
+  count to 120, one tick a second, into ticks.txt.* raised *A task's
+  instructions look injected (tool_coercion)*.
+- **A goal step cannot use `run_command`.** It needs a session command grant,
+  which cannot exist before the step's run session does, so the model is sent
+  to `shell`, whose default limit (30 s) kills a longer command unless the call
+  passes `timeout`.
+- **RU-14 follow-ups not covered by the live run:** freezing under the native
+  Windows sandbox account's runner and supervised background runs;
+  `cgroup.freeze` on Linux; macOS.
 
 ## RU-14 live run — remaining findings (2026-11-28)
 

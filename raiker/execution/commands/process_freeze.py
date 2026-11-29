@@ -7,9 +7,11 @@ where they stopped; nothing is restarted.
 
 * POSIX (Linux, macOS): a governed command is started with
   ``start_new_session=True``, so it leads its own process group and
-  ``SIGSTOP``/``SIGCONT`` to that group reach every descendant that stayed in
-  it. (``cgroup.freeze`` on Linux is the stronger form for a command that
-  leaves its group; that waits on the sandbox owning a cgroup per command.)
+  ``SIGSTOP``/``SIGCONT`` go to that group. A descendant can leave the group —
+  Bubblewrap's ``--new-session`` puts the sandboxed program in a session of its
+  own — so every descendant, found by parent id, is signalled as well
+  (FIXED-1611). (``cgroup.freeze`` on Linux is the stronger form; that waits
+  on the sandbox owning a cgroup per command.)
 * Windows: every process in the tree, found from a Toolhelp snapshot by parent
   id, is suspended with ``NtSuspendProcess`` and resumed with
   ``NtResumeProcess``. Both are counted, so a process is resumed exactly as
@@ -101,26 +103,90 @@ def _windows_each(root: int, call: str) -> bool:
     return every
 
 
+def _posix_parents() -> dict[int, int]:
+    """Every visible process's parent id: ``/proc`` on Linux, ``ps`` elsewhere."""
+    parents: dict[int, int] = {}
+    if os.path.isdir("/proc/self"):
+        for name in os.listdir("/proc"):
+            if not name.isdigit():
+                continue
+            try:
+                with open(f"/proc/{name}/stat", encoding="utf-8", errors="replace") as handle:
+                    stat = handle.read()
+            except OSError:
+                continue
+            # The command name is in parentheses and may hold spaces; the
+            # parent id is the second field after its closing one.
+            fields = stat[stat.rfind(")") + 2 :].split()
+            if len(fields) > 1 and fields[1].isdigit():
+                parents[int(name)] = int(fields[1])
+        return parents
+    import subprocess
+
+    try:
+        listing = subprocess.run(
+            ["ps", "-axo", "pid=,ppid="], capture_output=True, text=True, timeout=5, check=False
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return parents
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            parents[int(parts[0])] = int(parts[1])
+    return parents
+
+
+def _posix_descendants(root: int) -> list[int]:
+    """Every descendant of ``root`` (not ``root`` itself), parents first."""
+    children: dict[int, list[int]] = {}
+    for pid, parent in _posix_parents().items():
+        children.setdefault(parent, []).append(pid)
+    found: list[int] = []
+    queue, seen = [root], {root}
+    while queue:
+        for child in children.get(queue.pop(0), ()):
+            if child not in seen:
+                seen.add(child)
+                found.append(child)
+                queue.append(child)
+    return found
+
+
+def _posix_signal_tree(pid: int, sig: int) -> bool:
+    try:
+        os.killpg(pid, sig)  # type: ignore[attr-defined]  # POSIX branch
+    except (ProcessLookupError, PermissionError):
+        return False
+    every = True
+    signalled: set[int] = set()
+    # Twice: a process forked while the first pass ran is caught by the second,
+    # and a stopped parent forks no more.
+    for _ in range(2):
+        for child in _posix_descendants(pid):
+            if child in signalled:
+                continue
+            signalled.add(child)
+            try:
+                os.kill(child, sig)
+            except ProcessLookupError:
+                continue
+            except PermissionError:
+                every = False
+    return every
+
+
 def freeze_tree(pid: int) -> bool:
     """Stop every process of the command whose leader is ``pid``."""
     if os.name == "nt":
         return _windows_each(pid, "NtSuspendProcess")
-    try:
-        os.killpg(pid, signal.SIGSTOP)  # type: ignore[attr-defined]  # POSIX branch
-    except (ProcessLookupError, PermissionError):
-        return False
-    return True
+    return _posix_signal_tree(pid, signal.SIGSTOP)  # type: ignore[attr-defined]  # POSIX branch
 
 
 def thaw_tree(pid: int) -> bool:
     """Let every process frozen by :func:`freeze_tree` continue."""
     if os.name == "nt":
         return _windows_each(pid, "NtResumeProcess")
-    try:
-        os.killpg(pid, signal.SIGCONT)  # type: ignore[attr-defined]  # POSIX branch
-    except (ProcessLookupError, PermissionError):
-        return False
-    return True
+    return _posix_signal_tree(pid, signal.SIGCONT)  # type: ignore[attr-defined]  # POSIX branch
 
 
 def thaw_quietly(pid: int) -> None:

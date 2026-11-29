@@ -3479,6 +3479,38 @@ connected on the old machine through **Models → An account I have**.
 
 Screenshots of each step were inspected at desktop size.
 
+## Result — 2026-11-29 (RU-14 live goal-step pause on Linux)
+
+Ubuntu (VirtualBox VM), `main` at `39ecebc0` plus this change, served by
+`raiker-app --workspace <fresh> --port 8790 --no-browser`; `bwrap --ro-bind / / true`
+ran and the command sandbox read *enforced* (native, Bubblewrap). No provider
+key was used: the model was `scripts/live_ollama_standin.py --script`, a
+scripted stand-in on `127.0.0.1:8000` behind the shipped *OpenAI-compatible*
+card (a real Ollama held 11434). Its script writes `ticker.py` with
+`write_file`, runs `python3 ticker.py` with `shell` (`timeout` 200), which
+prints `tick N` once a second for 120 s and appends `N` to `ticks.txt`, then
+answers *Counted 120 ticks into ticks.txt.* Setup through the API: a new
+account, the stand-in connected and selected, Shell and Process turned on and
+the *Work in the sandbox* modes applied, a *Private local* execution profile,
+and a one-step goal (criterion *Met when its steps finish*). A script polled
+the goal, `ticks.txt` and `ps` every second.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-PAUSE-GOAL-01 | Control: the goal runs uninterrupted | 1…120 in `ticks.txt`, exit 0, step done, goal completed with the stand-in's answer | Pass (983 bytes of stdout) |
+| RT-PAUSE-GOAL-02 | Pause the goal about 20 s in | The goal reads **Paused** with **Resume**; every process of the command in `ps` state `T` | **Fail, then fixed**: only the runner and the outer `bwrap` stopped; the sandboxed `python3` kept ticking (20 → 93 while paused). Fixed as [FIXED-1611](../plans/FIXED_ITEMS.md#fixed-1611--pause-did-not-freeze-a-sandboxed-command); after the fix all four processes (`raiker-command-runner`, both `bwrap`, `python3`) read `T` |
+| RT-PAUSE-GOAL-03 | Stay paused for 75 s | `ticks.txt` does not grow | Pass after the fix: 20 for 75 s, twice |
+| RT-PAUSE-GOAL-04 | **Resume** | Ticks continue from 21 (no restart), reach 120; step done, goal completed, the same answer | Pass: `ticks.txt` is exactly 1…120, stdout 983 bytes, *Counted 120 ticks into ticks.txt.* — the same as the control run, repeated on the fixed host |
+| RT-PAUSE-GOAL-05 | Screenshots at 1440 px | Paused and completed goal | Taken and inspected (kept with the run, not committed): *You paused this goal.* with **Resume**; *Completed*, *1 of 1 step finished* |
+
+Found on the way and logged in
+[TO_BE_FIXED](../plans/TO_BE_FIXED.md#ru-14-live-goal-step-run--remaining-findings-2026-11-29):
+a paused goal's step still reads *Working*; a loopback OpenAI-compatible model is
+listed *Outside the profile* under Private local; a plain step instruction raised
+the *instructions look injected (tool_coercion)* notice; a goal step cannot use
+`run_command` (no session grant can exist before the step's run starts) and
+falls back to `shell`, whose default limit is 30 s.
+
 ## Result — 2026-11-28 (RU-14 pause and resume a running turn)
 
 Linux, source checkout served by `python -m raiker.api.serve --port 8791` on a

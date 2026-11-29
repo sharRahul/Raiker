@@ -1,5 +1,14 @@
 # Fixed items
 
+## FIXED-1626 — CI went red: the restart test predated `owns_host`
+
+**Severity: Medium. Area: CI (RU-13). Status: Fixed 2026-11-29.**
+FIXED-1625 made **Restart** require that the service manager runs the answering
+host (`owns_host`). `test_restart_stops_the_server_gracefully_with_its_exit_status`
+still faked a registration without it, so `/api/host/restart` answered 409
+`restart_not_supported` and the Remote access job failed on Windows and macOS.
+The fake registration now owns the host, as a real supervised one does.
+
 ## FIXED-1625 — On Linux, Keep Raiker running stopped at sign-out and supervised nothing
 
 **Severity: High. Area: Host lifecycle (RU-13). Status: Fixed 2026-11-29.**

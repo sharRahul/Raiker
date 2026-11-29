@@ -80,6 +80,15 @@ _ACCOUNT_BASE_TTL_SECONDS = 30.0
 #: The boundary the runner reports for Raiker's WSL2 distribution.
 WSL_BOUNDARY = "wsl_bubblewrap"
 MXC_BOUNDARY = "mxc_processcontainer"
+#: RU-05 — what the runner reports (as ``raiker_runner_error``) when a run in a
+#: ProcessContainer cannot go ahead; passed through to the owner unchanged.
+MXC_RUNNER_REFUSALS: tuple[str, ...] = (
+    "native_sandbox_mxc_pty_unsupported",
+    "native_sandbox_mxc_network_unsupported",
+    "native_sandbox_mxc_launch_failed",
+    "native_sandbox_mxc_timed_out",
+    "native_sandbox_mxc_wait_failed",
+)
 # Only known boundary-specific blockers may be surfaced from runner reports.
 # Measured subsets cannot override these missing mandatory isolation controls.
 ACTIONABLE_PROBE_REFUSALS = frozenset({

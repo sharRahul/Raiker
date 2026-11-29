@@ -48,6 +48,7 @@ OWNER = "owner-approved host operation"
 REVIEWED: dict[str, tuple[str, str]] = {
     "raiker/execution/commands/backends/native.py": (SANDBOX, "Launches the native runner that applies the boundary"),
     "raiker/execution/commands/runner.py": (SANDBOX, "The command lifecycle under the native runner; process-tree stop via a fixed OS tool"),
+    "raiker/execution/commands/process_freeze.py": (SANDBOX, "Pause finds a command's descendants with a fixed read-only OS listing (ps) where /proc is absent"),
     "raiker/execution/commands/sandboxed_program.py": (SANDBOX, "Plugins and local MCP stdio servers, copied into a throwaway folder inside the boundary"),
     "raiker/execution/commands/supervisor_client.py": (SANDBOX, "The detached supervisor that keeps sandboxed background runs alive"),
     "raiker/execution/commands/remote_supervisor.py": (SANDBOX, "Remote execution profiles: a fixed, validated transport"),

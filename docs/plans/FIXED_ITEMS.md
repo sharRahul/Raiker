@@ -2823,6 +2823,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1611](#fixed-1611--pause-did-not-freeze-a-sandboxed-command) | High | Commands / goals (RU-14) | Fixed 2026-11-29 |
 | [FIXED-1610](#fixed-1610--pausing-a-goal-let-its-running-step-finish) | Medium | Goals / scheduler (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1609](#fixed-1609--pause-waited-for-a-running-command-to-finish) | Medium | Chat / Build / commands (RU-14) | Fixed 2026-11-28 |
 | [FIXED-1608](#fixed-1608--a-running-command-could-not-be-frozen-only-stopped) | Medium | Commands (RU-14) | Fixed 2026-11-28 |

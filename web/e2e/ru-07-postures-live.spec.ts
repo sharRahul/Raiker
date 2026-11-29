@@ -25,10 +25,11 @@ test("RT-POSTURE-01/02 — postures read, apply Read-only, and return to Ask fir
   const panel = page.getByTestId("postures");
   await expect(panel).toBeVisible({ timeout: 60_000 });
   // A rerun may find the posture a failed run left; start from Ask first.
-  if (!(await panel.textContent())?.includes("Now: Ask first.")) {
-    await panel.getByRole("radio", { name: /^Ask first/ }).check();
-    await panel.getByRole("button", { name: "Apply" }).click();
-    await expect(panel).toContainText("Now: Ask first.", { timeout: 60_000 });
+  const askFirst = panel.getByRole("radio", { name: /^Ask first/ });
+  if (!(await askFirst.isChecked())) {
+    await askFirst.check();
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await expect(askFirst).toBeChecked({ timeout: 60_000 });
   }
 
   // RT-POSTURE-01 — a fresh workspace has no enforced sandbox, so that posture is closed.
@@ -40,12 +41,15 @@ test("RT-POSTURE-01/02 — postures read, apply Read-only, and return to Ask fir
   await page.screenshot({ path: capturePath(join(SHOTS, "ru-07-postures.png")) });
 
   // RT-POSTURE-02 — Read-only applies through the mode routes, then Ask first undoes it.
-  await panel.getByRole("radio", { name: /Read-only/ }).check();
+  const readOnly = panel.getByRole("radio", { name: /Read-only/ });
+  await readOnly.check();
   await expect(panel).toContainText(/This changes \d+ permissions?/);
-  await panel.getByRole("button", { name: "Apply" }).click();
-  await expect(panel).toContainText("Now: Read-only.", { timeout: 60_000 });
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("button", { name: "Save changes" })).toBeHidden({ timeout: 60_000 });
+  await expect(readOnly).toBeChecked();
   await page.screenshot({ path: capturePath(join(SHOTS, "ru-07-read-only.png")) });
-  await panel.getByRole("radio", { name: /^Ask first/ }).check();
-  await panel.getByRole("button", { name: "Apply" }).click();
-  await expect(panel).toContainText("Now: Ask first.", { timeout: 60_000 });
+  await askFirst.check();
+  await panel.getByRole("button", { name: "Save changes" }).click();
+  await expect(panel.getByRole("button", { name: "Save changes" })).toBeHidden({ timeout: 60_000 });
+  await expect(askFirst).toBeChecked();
 });

@@ -49,6 +49,17 @@ pub struct LaunchPolicy {
     pub profile_name: String,
 }
 
+/// RU-05 — the boundary a policy asks for by name (`"mxc"`), when it names one.
+/// Absent means the platform's default boundary, exactly as before.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn requested_boundary(text: &str) -> Option<String> {
+    serde_json::from_str::<Value>(text)
+        .ok()?
+        .get("boundary")?
+        .as_str()
+        .map(str::to_owned)
+}
+
 pub fn parse(text: &str) -> Result<LaunchPolicy, &'static str> {
     let value: Value = serde_json::from_str(text).map_err(|_| "runner_policy_invalid_json")?;
     let object = value.as_object().ok_or("runner_policy_invalid_json")?;

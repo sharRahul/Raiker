@@ -1413,7 +1413,7 @@ export type CommandRunView = {
 
 /** Which boundary sandboxed commands use on Windows. */
 export type CommandSandboxRequest = {
-  windows_backend: "account" | "wsl";
+  windows_backend: "account" | "wsl" | "mxc";
 };
 
 /** Which boundary sandboxed commands use, and whether WSL2 is ready. */

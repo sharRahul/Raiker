@@ -50,3 +50,31 @@ def test_a_run_with_no_report_is_unavailable(tmp_path: Path, monkeypatch: pytest
     result = driver.probe_mxc()
     assert result is not None and result["available"] is False
     assert result["reason_code"] == "mxc_probe_failed"
+
+
+def test_mxc_is_refused_until_a_probe_passes_then_runs_commands_in_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from raiker.execution.commands.sandbox_backend import save_windows_backend
+
+    monkeypatch.setattr(native, "_on_windows", lambda: True)
+    driver = NativeSandboxDriver(tmp_path)
+    save_windows_backend(tmp_path, "mxc")
+    assert driver.uses_mxc() is True
+    assert driver.uses_wsl() is False
+    assert driver.copy_base() is None
+
+
+def test_the_policy_names_mxc_only_when_it_is_chosen(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from raiker.execution.commands.sandbox_backend import save_windows_backend
+
+    monkeypatch.setattr(native, "_on_windows", lambda: True)
+    driver = NativeSandboxDriver(tmp_path)
+    request: Any = SimpleNamespace(
+        workspace_root=tmp_path, cwd=".", interactive=False, timeout_seconds=10, run_id="run_1"
+    )
+    assert "boundary" not in driver.policy_document(request)
+    save_windows_backend(tmp_path, "mxc")
+    assert driver.policy_document(request)["boundary"] == "mxc"

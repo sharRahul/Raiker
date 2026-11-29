@@ -12,7 +12,7 @@
   import { askConfirm } from "../../confirm.svelte";
   import type { CommandSandboxView } from "../../apiTypes";
 
-  type Backend = "account" | "wsl";
+  type Backend = "account" | "wsl" | "mxc";
 
   const MISSING: Record<string, string> = {
     distribution_present: "Raiker's WSL distribution is not installed",
@@ -40,7 +40,12 @@
       view = await api.setCommandSandbox(backend);
       notice = {
         kind: "ok",
-        text: backend === "wsl" ? "Commands now run in WSL2." : "Commands now run as the sandbox account.",
+        text:
+          backend === "wsl"
+            ? "Commands now run in WSL2."
+            : backend === "mxc"
+              ? "Commands now run in Windows process isolation (MXC)."
+              : "Commands now run as the sandbox account.",
       };
     } catch {
       notice = { kind: "error", text: "The setting could not be saved." };
@@ -172,6 +177,20 @@
         />
         <span><strong>WSL2</strong> — Linux toolchains, in Raiker's own distribution. No downloads, no terminals.</span>
       </label>
+      <label class="option">
+        <input
+          type="radio"
+          name="command-sandbox"
+          value="mxc"
+          checked={view.windows_backend === "mxc"}
+          disabled={view.mxc?.available !== true}
+          onchange={() => void choose("mxc")}
+        />
+        <span>
+          <strong>Windows process isolation (MXC)</strong> — Windows toolchains in Microsoft's container. No downloads, no
+          terminals.{view.mxc?.available !== true ? " Available once Check this PC passes." : ""}
+        </span>
+      </label>
     </fieldset>
     <div class="mxc" data-testid="mxc-probe">
       <h4>Windows process isolation (MXC)</h4>
@@ -182,7 +201,9 @@
       {#if view.mxc}
         <p class="notice {view.mxc.available ? 'notice-ok' : 'notice-danger'}" role="status">
           {view.mxc.available
-            ? "Every check passed on this PC. Commands do not use it yet."
+            ? view.windows_backend === "mxc"
+              ? "Every check passed on this PC. Commands run in it."
+              : "Every check passed on this PC. Choose it above to run commands in it."
             : "Not every check passed on this PC, so Raiker will not use it."}
         </p>
         <ul class="checks">

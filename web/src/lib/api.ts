@@ -792,7 +792,7 @@ export const api = {
   setCommandEgress: (enabled: boolean, domains: string[]) =>
     contract.putCommandEgress({ enabled, domains }),
   commandSandbox: () => contract.getCommandSandbox(),
-  setCommandSandbox: (windowsBackend: "account" | "wsl") =>
+  setCommandSandbox: (windowsBackend: "account" | "wsl" | "mxc") =>
     contract.putCommandSandbox({ windows_backend: windowsBackend }),
   // RU-05 — measure Microsoft's MXC ProcessContainer on this PC (Windows).
   probeCommandSandboxMxc: () => contract.probeCommandSandboxMxc(),

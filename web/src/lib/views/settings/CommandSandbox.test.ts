@@ -128,3 +128,26 @@ it("checks MXC on this PC and lists each result, without using it for commands (
   expect(screen.getByText("Leftover processes are stopped — could not tell")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
 });
+
+it("offers MXC for commands only once every check passed, then runs commands in it (RU-05)", async () => {
+  const passed = {
+    available: true, reason_code: null, observations: { relay: "enforced" },
+    sdk_version: "1.1.0", telemetry_routed: false, checked_at: "2026-11-29T00:00:00Z",
+  };
+  vi.spyOn(api, "commandSandbox").mockResolvedValue({ ...windows, mxc: null });
+  const { unmount } = render(CommandSandbox);
+  const closed = await screen.findByRole("radio", { name: /Windows process isolation \(MXC\)/ });
+  expect(closed).toBeDisabled();
+  expect(screen.getByText(/Available once Check this PC passes/)).toBeInTheDocument();
+  unmount();
+
+  vi.spyOn(api, "commandSandbox").mockResolvedValue({ ...windows, mxc: passed });
+  const save = vi.spyOn(api, "setCommandSandbox").mockResolvedValue({ ...windows, windows_backend: "mxc", mxc: passed });
+  render(CommandSandbox);
+  const open = await screen.findByRole("radio", { name: /Windows process isolation \(MXC\)/ });
+  expect(open).toBeEnabled();
+  await fireEvent.click(open);
+  await waitFor(() => expect(save).toHaveBeenCalledWith("mxc"));
+  expect(await screen.findByText("Commands now run in Windows process isolation (MXC).")).toBeInTheDocument();
+  expect(screen.getByText("Every check passed on this PC. Commands run in it.")).toBeInTheDocument();
+});

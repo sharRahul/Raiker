@@ -67,6 +67,16 @@ fn quote(argument: &str) -> String {
     out
 }
 
+/// The standard Windows rule: an argument is quoted only when it has to be,
+/// so switches such as `/c` reach programs that do not accept them quoted.
+fn quote_if_needed(argument: &str) -> String {
+    if !argument.is_empty() && !argument.contains([' ', '\t', '"']) {
+        argument.to_owned()
+    } else {
+        quote(argument)
+    }
+}
+
 fn report(stdout: &[u8]) -> Option<Value> {
     String::from_utf8_lossy(stdout)
         .lines()
@@ -190,32 +200,18 @@ pub fn probe(workspace: &Path) -> Value {
             .output();
     }
 
-    let request = v1::ContainerRequest {
-        containment: Containment::ProcessContainer(ProcessContainerConfig::default()),
-        working_directory: Some(copy.display().to_string()),
-        timeout_ms: Some(TIMEOUT_MS),
-        filesystem: Some(FilesystemPolicy {
-            readwrite_paths: vec![copy.display().to_string()],
-            denied_paths: denied,
-            ..Default::default()
-        }),
-        network: Some(NetworkPolicy {
-            egress: Some(NetworkEgressPolicy {
-                default: Some(NetworkAction::Deny),
-                ..Default::default()
-            }),
-            ingress: Some(NetworkIngressPolicy {
-                default: Some(NetworkAction::Deny),
-                host_loopback: Some(NetworkAction::Deny),
-            }),
-            ..Default::default()
-        }),
-        ..v1::ContainerRequest::new(format!(
+    let request = container_request(
+        format!(
             "{} --selftest {}",
             quote(&runner.display().to_string()),
             quote(&argument)
-        ))
-    };
+        ),
+        &copy,
+        &copy,
+        Vec::new(),
+        denied,
+        TIMEOUT_MS,
+    );
     let result = v1::run(request, Default::default());
     let (inside, exited_cleanly, error, container) = match &result {
         Ok(output) => (
@@ -277,6 +273,160 @@ pub fn probe(workspace: &Path) -> Value {
     })
 }
 
+/// Run `argv` inside a ProcessContainer under `launch`, relaying its output.
+///
+/// The copy is the only read-write root; the policy's deny and read-only
+/// paths apply inside it; egress, ingress and host loopback are denied; the
+/// policy's deadline is MXC's timeout. Terminals and allow-listed downloads
+/// are not offered on this boundary yet and are refused, never downgraded.
+pub fn launch(launch: &crate::policy::LaunchPolicy, argv: &[String]) -> Result<i32, String> {
+    use std::io::{Read, Write};
+
+    if launch.pty {
+        return Err("native_sandbox_mxc_pty_unsupported".into());
+    }
+    if launch.network != crate::policy::NetworkPolicy::Denied {
+        return Err("native_sandbox_mxc_network_unsupported".into());
+    }
+    let root = &launch.workspace_root;
+    let join = |items: &[String]| -> Vec<String> {
+        items
+            .iter()
+            .map(|item| root.join(item).display().to_string())
+            .collect()
+    };
+    let request = container_request(
+        argv.iter()
+            .map(|part| quote_if_needed(part))
+            .collect::<Vec<_>>()
+            .join(" "),
+        &launch.cwd,
+        root,
+        [
+            join(&launch.readonly_paths),
+            program_install_folders(argv.first().map(String::as_str), root),
+            launch
+                .toolchain_paths
+                .iter()
+                .map(|path| path.display().to_string())
+                .collect(),
+        ]
+        .concat(),
+        join(&launch.deny_paths),
+        u32::try_from(launch.deadline_seconds.saturating_mul(1000)).unwrap_or(u32::MAX),
+    );
+    let mut child = v1::spawn(request, Default::default()).map_err(|error| {
+        if std::env::var_os("RAIKER_MXC_DEBUG").is_some() {
+            eprintln!("{error}");
+        }
+        String::from("native_sandbox_mxc_launch_failed")
+    })?;
+    fn relay(stream: Option<Box<dyn Read + Send>>, to_stderr: bool) -> std::thread::JoinHandle<()> {
+        std::thread::spawn(move || {
+            let Some(mut stream) = stream else { return };
+            let mut buffer = [0u8; 8192];
+            while let Ok(read) = stream.read(&mut buffer) {
+                if read == 0 {
+                    break;
+                }
+                let written = if to_stderr {
+                    std::io::stderr()
+                        .write_all(&buffer[..read])
+                        .and_then(|()| std::io::stderr().flush())
+                } else {
+                    std::io::stdout()
+                        .write_all(&buffer[..read])
+                        .and_then(|()| std::io::stdout().flush())
+                };
+                if written.is_err() {
+                    break;
+                }
+            }
+        })
+    }
+    // Programs (hooks, MCP servers) speak over stdin; relay it until EOF.
+    if let Some(mut into) = child.take_stdin() {
+        std::thread::spawn(move || {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut into);
+        });
+    }
+    let out = relay(child.take_stdout(), false);
+    let err = relay(child.take_stderr(), true);
+    let outcome = child.wait();
+    let _ = out.join();
+    let _ = err.join();
+    match outcome {
+        Ok(v1::WaitResult::Exited(code)) => Ok(code),
+        Ok(_) => Err("native_sandbox_mxc_timed_out".into()),
+        Err(_) => Err("native_sandbox_mxc_wait_failed".into()),
+    }
+}
+
+/// The folder a program needs to start, granted read-only: its install root,
+/// walking up through `bin`, `cmd`, `Scripts`, `mingw64` and `usr` wrapper
+/// folders. Nothing for a bare name (system programs are readable already),
+/// nothing inside the copy, never a drive root. Measured: Python at
+/// `C:\Python313` starts only with this grant (exit 127 without it).
+fn program_install_folders(program: Option<&str>, copy: &Path) -> Vec<String> {
+    let Some(program) = program.map(Path::new).filter(|path| path.is_absolute()) else {
+        return Vec::new();
+    };
+    let mut root = program.parent();
+    while let Some(folder) = root {
+        let wrapper = folder.file_name().is_some_and(|name| {
+            ["bin", "cmd", "scripts", "mingw64", "usr"]
+                .iter()
+                .any(|known| name.eq_ignore_ascii_case(known))
+        });
+        if !wrapper {
+            break;
+        }
+        root = folder.parent();
+    }
+    match root {
+        Some(root)
+            if root.parent().is_some() && !root.starts_with(copy) && !copy.starts_with(root) =>
+        {
+            vec![root.display().to_string()]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The ProcessContainer request both the probe and a launch use.
+fn container_request(
+    command: String,
+    cwd: &Path,
+    copy: &Path,
+    readonly: Vec<String>,
+    denied: Vec<String>,
+    timeout_ms: u32,
+) -> v1::ContainerRequest {
+    v1::ContainerRequest {
+        containment: Containment::ProcessContainer(ProcessContainerConfig::default()),
+        working_directory: Some(cwd.display().to_string()),
+        timeout_ms: Some(timeout_ms),
+        filesystem: Some(FilesystemPolicy {
+            readwrite_paths: vec![copy.display().to_string()],
+            readonly_paths: readonly,
+            denied_paths: denied,
+            ..Default::default()
+        }),
+        network: Some(NetworkPolicy {
+            egress: Some(NetworkEgressPolicy {
+                default: Some(NetworkAction::Deny),
+                ..Default::default()
+            }),
+            ingress: Some(NetworkIngressPolicy {
+                default: Some(NetworkAction::Deny),
+                host_loopback: Some(NetworkAction::Deny),
+            }),
+            ..Default::default()
+        }),
+        ..v1::ContainerRequest::new(command)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -285,6 +435,21 @@ mod tests {
     fn quoting_keeps_json_one_argument() {
         assert_eq!(quote(r#"{"a":"b"}"#), r#""{\"a\":\"b\"}""#);
         assert_eq!(quote(r"C:\dir\"), r#""C:\dir\\""#);
+        assert_eq!(quote_if_needed("/c"), "/c");
+        let copy = Path::new(r"D:\copies\run");
+        assert_eq!(
+            program_install_folders(Some(r"C:\Python313\python.exe"), copy),
+            vec![r"C:\Python313".to_string()]
+        );
+        assert_eq!(
+            program_install_folders(Some(r"C:\Tools\Git\mingw64\bin\git.exe"), copy),
+            vec![r"C:\Tools\Git".to_string()]
+        );
+        assert!(program_install_folders(Some("python"), copy).is_empty());
+        assert!(program_install_folders(Some(r"C:\python.exe"), copy).is_empty());
+        assert!(program_install_folders(Some(r"D:\copies\run\tool.exe"), copy).is_empty());
+        assert_eq!(quote_if_needed("a b"), "\"a b\"");
+        assert_eq!(quote_if_needed(""), "\"\"");
     }
 
     #[test]

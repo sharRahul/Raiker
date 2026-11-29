@@ -403,6 +403,13 @@ def put_command_sandbox(
     """
     from raiker.execution.commands.sandbox_backend import save_windows_backend  # noqa: PLC0415
 
+    if body.windows_backend == "mxc":
+        # RU-05 — offered only after Raiker's own probe enforced every observation here.
+        from raiker.execution.commands.backends.native import NativeSandboxDriver  # noqa: PLC0415
+
+        measured = NativeSandboxDriver(request.app.state.workspace_root).last_mxc_probe()
+        if not (measured and measured.get("available") is True):
+            raise refusal(status.HTTP_409_CONFLICT, "mxc_not_measured")
     choice = save_windows_backend(request.app.state.workspace_root, body.windows_backend)
     _audit_workspace(
         request, auth_data[0].principal_id, "", "command_sandbox_backend_changed",

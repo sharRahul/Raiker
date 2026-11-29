@@ -264,6 +264,11 @@ fn dispatch(arguments: &[String]) -> Result<i32, String> {
     if boundary::account::owns(&launch) {
         return boundary::account::launch(&launch, &text, argv);
     }
+    // RU-05 — the owner chose Microsoft's ProcessContainer (Windows).
+    #[cfg(windows)]
+    if policy::requested_boundary(&text).as_deref() == Some("mxc") {
+        return mxc_windows::launch(&launch, argv);
+    }
     // A copy inside Raiker's WSL distribution runs there, under the Linux
     // runner (Windows, opt-in).
     #[cfg(windows)]

@@ -1,5 +1,29 @@
 # Fixed items
 
+## FIXED-1624 — MXC could be measured but no command could run in it
+
+**Severity: High. Area: Native sandbox (RU-05). Status: Fixed 2026-11-29.**
+After FIXED-1620 Raiker measured Microsoft's ProcessContainer but always ran
+commands elsewhere. **Settings → Advanced → Runtime** now offers *Windows
+process isolation (MXC)* as the command boundary, enabled only once **Check
+this PC** passed every observation (the server refuses it otherwise,
+`mxc_not_measured`). With it chosen, the policy carries `"boundary": "mxc"`
+and the runner launches the command in a ProcessContainer: the disposable copy
+is the only read-write root, the policy's deny and read-only paths apply
+inside it, egress, ingress and host loopback are denied, the deadline is MXC's
+timeout, stdout, stderr and stdin are relayed, and the program's own install
+folder is granted read-only (Python at `C:\Python313` exits 127 without it).
+Hooks and MCP servers follow the same choice. Terminals and allow-listed
+downloads are refused, never run another way. The live probe for this backend
+also requires loopback, `.git`, `.raiker` and the app-package-grant escape to
+be enforced. Evidence: by hand on the Windows test PC a write inside the copy
+succeeds while a write outside it, into `.git`, and a read of `~/.gitconfig`
+are denied; `mxc_windows.rs` unit tests; `tests/test_mxc_probe.py`;
+`CommandSandbox.test.ts` (*offers MXC for commands only once every check
+passed…*); live RT-MXC-02 (a Build turn's `python --version` ran in MXC).
+Programs under `C:\Program Files` still do not start
+([TO_BE_FIXED](TO_BE_FIXED.md#mxc-command-boundary--open-2026-11-29)).
+
 ## FIXED-1623 — A push to GitHub was refused until the owner allow-listed github.com
 
 **Severity: Medium. Area: Build / git (RU-07). Status: Fixed 2026-11-29.**
@@ -3021,6 +3045,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1624](#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it) | High | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1623](#fixed-1623--a-push-to-github-was-refused-until-the-owner-allow-listed-githubcom) | Medium | Build / git (RU-07) | Fixed 2026-11-29 |
 | [FIXED-1622](#fixed-1622--build-said-no-repository-while-git-worked-in-the-projects-folder) | Low | Build / Quiet UI | Fixed 2026-11-29 |
 | [FIXED-1621](#fixed-1621--a-projects-own-git-folder-was-not-a-repository-to-builds-git-tools) | High | Build / git (RU-07, RU-21) | Fixed 2026-11-29 |

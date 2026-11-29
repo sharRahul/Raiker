@@ -718,10 +718,14 @@ enforced and the container exited 0. **Settings → Advanced → Runtime** shows
 `command_sandbox_mxc_probed`), each observation as passed, failed or could not
 tell, and that commands do not use it yet.
 
-**Still open before MXC runs commands:** the launch adapter (disposable copy
-lifetime, toolchain mounts, terminals, allow-listed downloads, concurrency,
-resource limits) with restart and adversarial tests, and the Windows backend
-choice offered only when the last probe enforced every observation.
+**Commands run in MXC (2026-11-29, FIXED-1624).** A policy with
+`"boundary": "mxc"` is launched in a ProcessContainer: the copy read-write,
+the policy's deny and read-only paths, no egress, ingress or host loopback,
+MXC's timeout from the deadline, stdio relayed, and the program's install
+folder read-only. It is offered in Runtime only after *Check this PC* passed.
+Still open: programs under `C:\Program Files` do not start (CreateProcessW
+error 2), terminals and allow-listed downloads are refused, and resource
+limits are MXC's own.
 
 ## Windows MXC evaluation (2026-11-26)
 

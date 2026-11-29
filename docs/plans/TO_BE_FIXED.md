@@ -33,6 +33,20 @@ The remaining requested work is still open:
   repositories; it should name the project folder git uses. Needs the build
   boundary view to report it.
 
+## MXC command boundary — open (2026-11-29)
+
+- **Programs outside system folders do not start in MXC.** A program under
+  `C:\Program Files` (Git for Windows) or the owner's own folders fails with
+  `CreateProcessW` error 2 inside the ProcessContainer, even with its folder
+  granted read-only; System32 programs and Python at `C:\Python313` (whose folder
+  the runner grants) run. A
+  command that cannot start reports `native_sandbox_mxc_launch_failed`;
+  choose WSL2 or the account for those toolchains until the grant is solved.
+- **Terminals and allow-listed downloads are refused in MXC**
+  (`native_sandbox_mxc_pty_unsupported`, `…_network_unsupported`), never run
+  another way. Resource limits (processes, memory, CPU) are MXC's own, not
+  the policy's.
+
 ## Windows PC without virtualization — open RU run (2026-11-29)
 
 **Resolved later the same day:** WSL2 now starts on this PC (Ubuntu 24.04,

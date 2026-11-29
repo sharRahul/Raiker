@@ -79,6 +79,7 @@ PROTECTED_DENY_PATHS = (".raiker",)
 _ACCOUNT_BASE_TTL_SECONDS = 30.0
 #: The boundary the runner reports for Raiker's WSL2 distribution.
 WSL_BOUNDARY = "wsl_bubblewrap"
+MXC_BOUNDARY = "mxc_processcontainer"
 # Only known boundary-specific blockers may be surfaced from runner reports.
 # Measured subsets cannot override these missing mandatory isolation controls.
 ACTIONABLE_PROBE_REFUSALS = frozenset({
@@ -345,6 +346,16 @@ class NativeSandboxDriver:
         # Unset: WSL2 when it is set up (sandbox_backend.load_windows_backend).
         return self.wsl_base() is not None
 
+    def uses_mxc(self) -> bool:
+        """Whether the owner chose Microsoft's ProcessContainer (Windows only, RU-05)."""
+        if not _on_windows():
+            return False
+        from raiker.execution.commands.sandbox_backend import (
+            stored_windows_backend,  # noqa: PLC0415
+        )
+
+        return stored_windows_backend(self.workspace_root) == "mxc"
+
     def probe(self, *, for_programs: bool = False) -> NativeSandboxProof:
         """Measure the boundary commands run in.
 
@@ -356,11 +367,15 @@ class NativeSandboxDriver:
         in WSL2 runs the distribution's own interpreter (``python3``, ``node``).
         """
         checked_at = utc_now()
-        boundary_flag = ["--boundary", "wsl"] if self.uses_wsl() else []
+        boundary_flag = (
+            ["--boundary", "mxc"] if self.uses_mxc()
+            else ["--boundary", "wsl"] if self.uses_wsl()
+            else []
+        )
         binary, reason = self.locate()
         if binary is None:
             return NativeSandboxProof(False, reason, "none", checked_at)
-        if boundary_flag:
+        if boundary_flag == ["--boundary", "wsl"]:
             _, reason = self.wsl_execution_pin()
             if reason is not None:
                 return NativeSandboxProof(False, reason, WSL_BOUNDARY, checked_at)
@@ -377,6 +392,10 @@ class NativeSandboxDriver:
                 )["sha256"]
                 if hashlib.sha256(isolated_binary.read_bytes()).hexdigest() != recorded:
                     raise OSError("native_sandbox_runner_digest_mismatch")
+                # RU-05 — the MXC probe's contained child sits beside the runner.
+                selftest = binary.with_name("raiker-selftest.exe")
+                if boundary_flag == ["--boundary", "mxc"] and selftest.is_file():
+                    shutil.copy2(selftest, scratch / selftest.name)
                 try:
                     completed = self._run_probe(
                         [str(isolated_binary), "--probe", "--workspace", str(scratch), *boundary_flag]
@@ -422,6 +441,13 @@ class NativeSandboxDriver:
             # filter does, and a host set up before it has none. Such a host
             # refuses until the owner runs setup again.
             required += ("loopback",)
+        if report.get("boundary") == MXC_BOUNDARY:
+            # Microsoft's ProcessContainer: the account's loopback rule, and
+            # the protections the 2026-11-26 evaluation measured, all required.
+            required += (
+                "loopback", "protected_git", "protected_raiker",
+                "explicit_allow_below_denied_root",
+            )
         if report.get("boundary") == "wsl_bubblewrap":
             # The Linux boundary, plus the one thing WSL adds: nothing in the
             # distribution may start a Windows program.
@@ -466,6 +492,8 @@ class NativeSandboxDriver:
             "readonly_paths": list(PROTECTED_READONLY_PATHS),
             "network": "none",
             "pty": request.interactive,
+            # RU-05 — the runner launches this run in a ProcessContainer.
+            **({"boundary": "mxc"} if self.uses_mxc() else {}),
             "deadline_seconds": max(1, int(request.timeout_seconds) + 5),
             "max_cpu_seconds": max(1, int(request.timeout_seconds) + 5),
             "max_processes": 64,
@@ -531,6 +559,9 @@ class NativeSandboxDriver:
         WSL2's distribution when the owner chose it, else the account's base
         (or None: copies then sit beside the workspace).
         """
+        if self.uses_mxc():
+            # ProcessContainer grants the copy itself; no account base needed.
+            return None
         if self.uses_wsl():
             return self.wsl_base()
         return self.account_base()
@@ -1124,6 +1155,9 @@ class ScratchRun:
         #: Set when the program runs in Raiker's WSL2 distribution: the runner
         #: hands the run to the Linux runner whose digest this pins.
         self.wsl_pin = wsl_pin
+        #: RU-05 — set when the owner chose MXC: the runner launches the
+        #: program in a ProcessContainer, stdin relayed.
+        self.mxc = False
 
     def command(
         self,
@@ -1160,6 +1194,8 @@ class ScratchRun:
         }
         if self.wsl_pin is not None:
             document["wsl_runner_sha256"] = self.wsl_pin
+        if self.mxc:
+            document["boundary"] = "mxc"
         policies = internal_io_path(self._root / ".raiker" / "command-policies")
         policies.mkdir(parents=True, exist_ok=True)
         policy_path = policies / f"{self.folder.name}-{len(self._policies)}.json"
@@ -1208,12 +1244,15 @@ def scratch_run(
         if wsl_pin is None:
             raise CommandBackendError(reason or "native_sandbox_wsl_unconfigured")
         base = driver.wsl_base() or TaskWorkspaceRegistry.for_workspace(root).base
+    elif driver.uses_mxc():
+        base = TaskWorkspaceRegistry.for_workspace(root).base
     else:
         base = driver.account_base() or TaskWorkspaceRegistry.for_workspace(root).base
     base.mkdir(parents=True, exist_ok=True)
     folder = base / f"{label}_{secrets.token_hex(8)}"
     folder.mkdir()
     run = ScratchRun(root, binary, folder, label, memory_bytes, timeout_seconds, wsl_pin)
+    run.mxc = wsl_pin is None and driver.uses_mxc()
     try:
         yield run
     finally:

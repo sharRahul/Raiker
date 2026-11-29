@@ -1380,7 +1380,7 @@ class CommandEgressRequest(StrictRequest):
 class CommandSandboxRequest(StrictRequest):
     """Which boundary sandboxed commands use on Windows."""
 
-    windows_backend: Literal["account", "wsl"]
+    windows_backend: Literal["account", "wsl", "mxc"]
 
 
 class WslSetupRequest(StrictRequest):

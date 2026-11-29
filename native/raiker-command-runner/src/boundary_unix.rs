@@ -1484,8 +1484,15 @@ mod tests {
             assert!(which("sandbox-exec").is_none_or(|path| path == "/usr/bin/sandbox-exec"));
             return;
         }
-        let directory = std::env::temp_dir().join(selftest::probe_nonce());
-        std::fs::create_dir(&directory).unwrap();
+        // Unique to this test and process: a bare nonce can repeat across
+        // tests running in parallel, and create_dir then fails on "exists".
+        let directory = std::env::temp_dir().join(format!(
+            "raiker-seatbelt-path-{}-{}",
+            std::process::id(),
+            selftest::probe_nonce()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
         std::fs::write(directory.join("sandbox-exec"), b"untrusted").unwrap();
         let output = Command::new(std::env::current_exe().unwrap())
             .args([

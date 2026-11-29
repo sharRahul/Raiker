@@ -7080,7 +7080,8 @@
           "windows_backend": {
             "enum": [
               "account",
-              "wsl"
+              "wsl",
+              "mxc"
             ],
             "title": "Windows Backend",
             "type": "string"

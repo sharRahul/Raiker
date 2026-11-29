@@ -1288,6 +1288,7 @@ function boundaryView(over: Record<string, unknown> = {}) {
     repo_id: null,
     repo_label: null,
     repo_kind: null,
+    project_repo_label: null,
     writable_root: null,
     environment_id: "local_native",
     environment_name: "Local strict",
@@ -1367,6 +1368,13 @@ describe("the execution boundary Build names", () => {
     expect(inspector).toHaveTextContent("my-workspace");
     expect(document.querySelector(".project-boundary:not(.boundary-refusal)")).toBeNull();
     expect(screen.queryByText(/Working in/)).toBeNull();
+  });
+
+  it("names the project's own git folder on the repository button when none is picked (FIXED-1621)", async () => {
+    stubFetch(baseRoutes({ "GET /api/build/boundary": boundaryView({ project_repo_label: "alpha-site" }) }));
+    await renderBuildWithProject();
+    await waitFor(() => expect(document.querySelector(".repo-name")).toHaveTextContent("alpha-site"));
+    expect(document.querySelector(".repo-name")).not.toHaveTextContent("No repository");
   });
 
   it("says when the model leaves this machine", async () => {

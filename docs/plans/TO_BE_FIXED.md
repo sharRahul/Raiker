@@ -28,8 +28,8 @@ The remaining requested work is still open:
   attached project folder outside the workspace is a security decision for the
   owner; until then connect a repository inside the workspace.
 
-- **Build's repository chip says *No repository* while git works in the
-  project's folder** (since FIXED-1621). The chip reads only picked
+- ~~**Build's repository chip says *No repository* while git works in the
+  project's folder**~~ Fixed as [FIXED-1622](FIXED_ITEMS.md#fixed-1622--build-said-no-repository-while-git-worked-in-the-projects-folder). The chip reads only picked
   repositories; it should name the project folder git uses. Needs the build
   boundary view to report it.
 

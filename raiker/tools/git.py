@@ -753,10 +753,18 @@ def _credential_args() -> list[str]:
 
 
 def push_egress_allowlist() -> frozenset[str]:
-    """The owner's connector egress allowlist — the hosts a push may reach."""
+    """The hosts a push may reach: GitHub's git transport, plus the owner's list.
+
+    GitHub's git hosts are always allowed (owner decision, 2026-11-29): a push
+    can only go to them anyway (``GIT_PUSH_CREDENTIAL_HOSTS``), and it still
+    needs the push permission, the owner's own credential and the owner's
+    approval. This widens nothing else: ``api.github.com`` and every other
+    connector still answer to the owner's connector egress allowlist alone.
+    """
+    from raiker.github.hosts import HTTPS_TRANSPORT_HOSTS, SSH_TRANSPORT_HOSTS
     from raiker.runtime.executors.sandbox import connector_egress_allowlist
 
-    return connector_egress_allowlist()
+    return connector_egress_allowlist() | frozenset(HTTPS_TRANSPORT_HOSTS) | frozenset(SSH_TRANSPORT_HOSTS)
 
 
 def _push_credential(lent: str | None = None) -> str:

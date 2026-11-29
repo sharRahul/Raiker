@@ -90,6 +90,23 @@ class ExecutionService:
                 provider = None
         model = effective.model if effective.model and "<" not in effective.model else None
 
+        # FIXED-1621 — the same rule the git tools apply, so the button names
+        # the folder a turn's git calls will actually use.
+        project_repo_label: str | None = None
+        if repo is None and project is not None:
+            try:
+                from raiker.control.project_roots import authority_for_project
+                from raiker.tools.git import attached_project_repository
+
+                workspace = self.store.paths.workspace_root
+                grants = self.store.list_brain_source_grants(owner_principal_id)
+                found = attached_project_repository(
+                    authority_for_project(project, grants, workspace), workspace
+                )
+                project_repo_label = found.name if found is not None else None
+            except Exception:  # noqa: BLE001 — an unreadable grant names no folder
+                project_repo_label = None
+
         refusal: BoundaryRefusal | None = None
         if project is None:
             refusal = {
@@ -129,6 +146,7 @@ class ExecutionService:
             "repo_id": repo.repo_id if repo is not None else None,
             "repo_label": repo.label if repo is not None else None,
             "repo_kind": cast(Any, repo.kind) if repo is not None else None,
+            "project_repo_label": project_repo_label,
             "writable_root": (
                 repo.local_subpath if repo is not None and repo.kind == "local" else None
             ),

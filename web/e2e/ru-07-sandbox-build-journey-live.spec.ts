@@ -239,5 +239,7 @@ test("RT-POSTURE-04 — git works in the project's own attached folder, with no 
   }
   await expect(done.getByRole("listitem").filter({ hasText: /Check repository status\s*done/ }).first()).toBeVisible();
   await expect(page.getByText(/not_a_git_repository/)).toHaveCount(0);
+  // FIXED-1622 — the repository button names the project's folder, not "No repository".
+  await expect(page.locator(".repo-button")).toContainText(project);
   await capture(page, join(SHOTS, "ru-07-attached-folder-git.png"));
 });

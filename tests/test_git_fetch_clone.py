@@ -108,9 +108,9 @@ def test_a_clone_never_overwrites_and_stays_in_the_workspace(repo: Path) -> None
 
 
 def test_fetch_goes_only_where_a_push_could(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GitHub's git transport is always allowed (2026-11-29); other hosts are not.
     monkeypatch.setenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", "")
-    assert proposed_fetch_snapshot(repo)["error"]["type"] == "fetch_egress_denied"
-    monkeypatch.setenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", "github.com")
+    assert (proposed_fetch_snapshot(repo).get("error") or {}).get("type") != "fetch_egress_denied"
     _git(repo, "remote", "set-url", "origin", "https://gitlab.com/acme/demo.git")
     assert proposed_fetch_snapshot(repo)["error"]["type"] == "unsupported_remote_host"
     _git(repo, "remote", "set-url", "origin", "git@github.com:acme/demo.git")

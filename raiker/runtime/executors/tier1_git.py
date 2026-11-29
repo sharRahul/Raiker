@@ -223,8 +223,8 @@ class GitPushExecutor:
     and the owner can undo it in git; a push carries repository content off the
     machine under the owner's credential and nothing unsends it. So it answers to
     its own switch, and to two boundaries the switch cannot substitute for: the
-    remote's host must be on the owner's connector egress allowlist, and the
-    owner's credential must be configured. Both are checked again here, against
+    remote must be GitHub (always allowed) or a host on the owner's connector
+    egress allowlist, and the owner's credential must be configured. Both are checked again here, against
     the repository as it is now rather than as the approval found it.
     """
 

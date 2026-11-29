@@ -12822,6 +12822,17 @@
             ],
             "title": "Project Name"
           },
+          "project_repo_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Repo Label"
+          },
           "provider": {
             "anyOf": [
               {
@@ -12907,6 +12918,7 @@
           "repo_id",
           "repo_label",
           "repo_kind",
+          "project_repo_label",
           "writable_root",
           "environment_id",
           "environment_name",

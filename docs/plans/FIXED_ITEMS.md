@@ -1,5 +1,31 @@
 # Fixed items
 
+## FIXED-1623 — A push to GitHub was refused until the owner allow-listed github.com
+
+**Severity: Medium. Area: Build / git (RU-07). Status: Fixed 2026-11-29.**
+A push, fetch or clone to GitHub did nothing until `github.com` was on the
+owner's connector egress allowlist, which is empty by default, so RU-07's push
+was refused (`push_egress_denied`) before it could ask. GitHub's git transport
+hosts (`github.com`, `www.github.com`, `ssh.github.com`) are now always
+allowed (owner decision). Nothing else widens: a push still goes only to
+GitHub, needs **Git push** on, the owner's own credential and the owner's
+approval; `api.github.com` and every other connector still answer to the
+allowlist alone. The Git push permission's description and the Build guide say
+so. Evidence: `tests/test_git_push_path.py` (*GitHub is allowed without an
+allowlist entry*, *does not allow its API or other hosts*, a GitLab remote
+still refused) and `tests/test_git_fetch_clone.py`.
+
+## FIXED-1622 — Build said "No repository" while git worked in the project's folder
+
+**Severity: Low. Area: Build / Quiet UI. Status: Fixed 2026-11-29.**
+After FIXED-1621 the repository button still read *No repository* when a
+turn's git tools used the project's own attached folder. The build boundary
+now reports `project_repo_label`, decided by the same rule the git tools
+apply, and the button names that folder (with a tooltip saying it is the
+project's own folder) until a repository is picked. Evidence:
+`BuildView.test.ts` (*names the project's own git folder…*), the boundary
+contract case, and live RT-POSTURE-04.
+
 ## FIXED-1621 — A project's own git folder was not a repository to Build's git tools
 
 **Severity: High. Area: Build / git (RU-07, RU-21). Status: Fixed 2026-11-29.**
@@ -2995,6 +3021,8 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1623](#fixed-1623--a-push-to-github-was-refused-until-the-owner-allow-listed-githubcom) | Medium | Build / git (RU-07) | Fixed 2026-11-29 |
+| [FIXED-1622](#fixed-1622--build-said-no-repository-while-git-worked-in-the-projects-folder) | Low | Build / Quiet UI | Fixed 2026-11-29 |
 | [FIXED-1621](#fixed-1621--a-projects-own-git-folder-was-not-a-repository-to-builds-git-tools) | High | Build / git (RU-07, RU-21) | Fixed 2026-11-29 |
 | [FIXED-1620](#fixed-1620--mxc-could-only-be-measured-by-a-node-script-outside-raiker-with-microsofts-telemetry-on) | Medium | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1619](#fixed-1619--windows-could-not-keep-raiker-running-or-restart-it-and-setup-needed-a-terminal) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |

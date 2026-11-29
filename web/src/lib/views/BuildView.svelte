@@ -2245,7 +2245,12 @@
           aria-expanded={reposOpen}
         >
           <Icon name={activeRepo?.kind === "github" ? "branch" : "folder"} size="sm" />
-          <span class="repo-name">{activeRepo?.label ?? "No repository"}</span>
+          <!-- FIXED-1621 — with none picked, git uses the project's own
+               attached git folder; the button names it rather than "No repository". -->
+          <span
+            class="repo-name"
+            title={!activeRepo && boundary?.project_repo_label ? "The project's own folder. Pick a repository to use a different one." : undefined}
+          >{activeRepo?.label ?? boundary?.project_repo_label ?? "No repository"}</span>
           <Icon name="chevron-down" size="sm" />
         </button>
         {#if activeRepo?.kind === "local" && !activeRepo.local_exists}

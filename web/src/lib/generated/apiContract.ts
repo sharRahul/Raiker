@@ -2554,6 +2554,7 @@ export type ExecutionBoundaryView = {
   repo_id: string | null;
   repo_label: string | null;
   repo_kind: "local" | "github" | null;
+  project_repo_label: string | null;
   writable_root: string | null;
   environment_id: string;
   environment_name: string;

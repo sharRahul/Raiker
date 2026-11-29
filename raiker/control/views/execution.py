@@ -105,6 +105,9 @@ class ExecutionBoundaryView(TypedDict):
     repo_id: str | None
     repo_label: str | None
     repo_kind: Literal["local", "github"] | None
+    #: FIXED-1621 — with no repository picked, the project's own attached git
+    #: folder that Build's git tools use, by name; null when there is none.
+    project_repo_label: str | None
     #: The workspace-relative folder a turn may write in; null for a GitHub
     #: coordinate, which has no files on this machine.
     writable_root: str | None

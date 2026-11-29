@@ -263,14 +263,24 @@ class TestProposalFailsClosed:
         assert result["error"]["type"] == "unsupported_remote_host"
         assert result["error"]["host"] == "gitlab.com"
 
-    def test_a_host_the_owner_has_not_allowlisted_is_refused(
+    def test_github_is_allowed_without_an_allowlist_entry(
         self, repo: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
+        # Owner decision 2026-11-29: GitHub's git transport is always allowed;
+        # the credential, the push permission and the approval still decide.
         monkeypatch.setenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", "")
         monkeypatch.setenv("RAIKER_GITHUB_TOKEN", "ghp_test_token_value")
         result = _snapshot(repo)
-        assert result["error"]["type"] == "push_egress_denied"
-        assert result["error"]["host"] == "github.com"
+        assert (result.get("error") or {}).get("type") != "push_egress_denied"
+
+    def test_github_being_allowed_does_not_allow_its_api_or_other_hosts(self) -> None:
+        from raiker.github.hosts import api_allowed
+        from raiker.tools.git import push_egress_allowlist
+
+        allowed = push_egress_allowlist()
+        assert {"github.com", "ssh.github.com"} <= allowed
+        assert not api_allowed("api.github.com", allowed)
+        assert "gitlab.com" not in allowed
 
     def test_a_missing_credential_is_refused(
         self, repo: Path, monkeypatch: pytest.MonkeyPatch
@@ -440,17 +450,17 @@ class TestExecution:
         result = push_branch(repo, credential=_TOKEN)
         assert "ghp_test_token_value" not in str(result)
 
-    def test_the_executor_refuses_before_the_owner_allows_egress(
+    def test_the_executor_refuses_a_remote_the_credential_does_not_belong_to(
         self, repo: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         # The gate being on is not the last word: the executor re-checks the
-        # owner's allowlist and credential against the machine as it is now.
-        monkeypatch.setenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", "")
+        # remote and credential against the machine as it is now.
+        _git(repo, "remote", "set-url", "origin", "https://gitlab.com/owner/repo.git")
         monkeypatch.setenv("RAIKER_GITHUB_TOKEN", "ghp_test_token_value")
         executor = GitPushExecutor(repo, SQLiteStore(repo))
         result = executor.execute(_action("git_push", {}), _principal())
         assert result.ok is False
-        assert result.reason_code == "push_failed:push_egress_denied"
+        assert result.reason_code == "push_failed:unsupported_remote_host"
         assert result.summary == "Push refused; nothing left this machine."
 
     def test_the_executor_reports_what_it_sent(

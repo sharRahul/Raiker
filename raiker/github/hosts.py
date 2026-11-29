@@ -3,8 +3,9 @@
 Three kinds of traffic, kept apart so allowing one never allows another:
 
 * **Git transport** — clone, fetch and push to ``github.com`` (HTTPS) or
-  ``github.com`` / ``ssh.github.com`` (SSH). The agent starts it, so it answers
-  to the owner's connector egress allowlist, matched exactly.
+  ``github.com`` / ``ssh.github.com`` (SSH). These hosts are always allowed
+  (owner decision, 2026-11-29); a transfer still needs its permission, the
+  owner's credential and, for a push, the owner's approval.
 * **API** — ``api.github.com``, for the connector's reads and writes. The agent
   starts it too, so it answers to the same allowlist, matched as the
   connector always has (a host glob).

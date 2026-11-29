@@ -322,8 +322,10 @@ is not counted.
 
 **A push answers to its own switch.** Publishing sends repository content off
 the machine, so `git_push` answers to **Git push** (`git_push_execution`) rather
-than to Git writes, and it does nothing until the remote's host is on
-`RAIKER_CONNECTOR_EGRESS_ALLOWLIST`. The credential is the one you select in
+than to Git writes. GitHub (`github.com`, `ssh.github.com`) is always allowed
+as a remote; any other host does nothing until it is on
+`RAIKER_CONNECTOR_EGRESS_ALLOWLIST`, and the GitHub API keeps answering to that
+list alone. The credential is the one you select in
 **Connections → Services → GitHub sign-in** — a stored token, your GitHub CLI sign-in, a saved Git
 credential or an SSH key, each checked against the GitHub account it claims —
 and it is lent to one command at a time under a grant you make — **once**, or

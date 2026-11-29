@@ -853,7 +853,7 @@ const CAPABILITY_COPY: Record<string, CapabilityCopy> = {
   git_push_execution: {
     label: "Git push",
     description:
-      "Send an approved branch to its remote with your own credential. Separate from Git writes because a push leaves this machine: it still needs the remote's host on your connector egress allowlist, and it never forces or deletes a branch.",
+      "Send an approved branch to its remote with your own credential. Separate from Git writes because a push leaves this machine: GitHub is always allowed as a remote (other hosts are refused), it uses only your own credential, and it never forces or deletes a branch.",
   },
   git_fetch_execution: {
     label: "Git fetch",

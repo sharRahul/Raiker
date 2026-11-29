@@ -361,6 +361,7 @@ const PREFIX_CODES: Record<string, ReasonCopy> = {
   native_sandbox_wsl_runner_missing: { plain: "The verified WSL sandbox runner is missing or incomplete.", remediation: "Repair or update Raiker, then set up the WSL sandbox again in Runtime settings." },
   native_sandbox_wsl_runner_mismatch: { plain: "The installed WSL sandbox runner does not match this version of Raiker, so commands are turned off.", remediation: "Set up the WSL sandbox again in Runtime settings to install the verified runner, then check it again." },
   native_sandbox_wsl_unconfigured: { plain: "The WSL sandbox has not been set up.", remediation: "Open Runtime settings and complete WSL sandbox setup before running commands." },
+  mxc_not_applicable: { plain: "Windows process isolation (MXC) can only be checked on Windows.", remediation: "Run this check from Raiker on a Windows 11 PC." },
   audit_export_empty: { plain: "There is nothing to export for that range.", remediation: "Choose a wider range." },
   audit_export_file_missing: { plain: "The export file is no longer on disk.", remediation: "Export again." },
   no_files: { plain: "No file was attached.", remediation: "Choose at least one file." },

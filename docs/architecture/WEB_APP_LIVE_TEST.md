@@ -3522,7 +3522,9 @@ Windows test PC (build 26300), source checkout with the runner built by
 | RT-MXC-01 | **Settings → Advanced → Runtime → Check this PC** runs the runner's MXC probe: all eleven observations read *passed*, the card says *Every check passed on this PC. Commands do not use it yet.*, `telemetry_routed` is false and the commands' boundary is unchanged | ✅ |
 | RT-POSTURE-03 | With *Work in the sandbox* saved, Git push turned on and a workspace repository selected, a Build turn writes `add.py` and `test_add.py` and runs `python3 test_add.py` in the copy with no question asked; a second turn's `git_push` is refused before anything leaves the machine (`push_egress_denied`: github.com is not on the push allowlist) | Partly — the writes and the test ran without asking; the push *ask* needs github.com allowed and the owner's GitHub credential, which this run does not enter |
 
-Found on the way: a project folder outside the workspace is not a repository
+| RT-POSTURE-04 | (FIXED-1621) No repository picked; a project created under `~/Raiker Projects` whose folder was made a git repository: a Build turn's `git_status` runs in that folder (*Check repository status · done*), with no `not_a_git_repository` | ✅ (capture `ru-07-attached-folder-git.png`; the chip still reads *No repository*, logged) |
+
+Found on the way: a project folder outside the workspace was not a repository
 to the git tools, and the push needs an HTTPS remote on an allowed host
 ([TO_BE_FIXED](../plans/TO_BE_FIXED.md#ru-07-build-journey-on-windows--found-2026-11-29)).
 RT-POSTURE-01/02 pass again after their spec followed the *Default mode* panel.

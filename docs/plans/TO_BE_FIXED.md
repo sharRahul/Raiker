@@ -18,7 +18,8 @@ The remaining requested work is still open:
 
 ## RU-07 Build journey on Windows — found 2026-11-29
 
-- **A project's own folder is not a repository to Build's git tools.** Git
+- ~~**A project's own folder is not a repository to Build's git tools.**~~
+  Fixed as [FIXED-1621](FIXED_ITEMS.md#fixed-1621--a-projects-own-git-folder-was-not-a-repository-to-builds-git-tools). Git
   tools run in the repository picked with Build's repository control, confined
   to Raiker's workspace, and otherwise in the workspace itself. A project
   created under `~/Raiker Projects` (RU-21) whose folder is a git repository
@@ -26,6 +27,11 @@ The remaining requested work is still open:
   `not_a_git_repository`, before any approval. Extending git's reach to an
   attached project folder outside the workspace is a security decision for the
   owner; until then connect a repository inside the workspace.
+
+- **Build's repository chip says *No repository* while git works in the
+  project's folder** (since FIXED-1621). The chip reads only picked
+  repositories; it should name the project folder git uses. Needs the build
+  boundary view to report it.
 
 ## Windows PC without virtualization — open RU run (2026-11-29)
 

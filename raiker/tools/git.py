@@ -92,6 +92,47 @@ def resolve_repository_root(workspace_root: str | Path, subpath: str | None = No
     return candidate if candidate.is_dir() else root
 
 
+def _refused_project_root(path: Path) -> bool:
+    """Folders git never works in, even when attached: they hold far more than a project."""
+    home = Path.home().resolve()
+    if path == home or path.parent == path:  # the home folder itself, a drive root
+        return True
+    try:
+        first = path.relative_to(home).parts[0]
+    except (ValueError, IndexError):
+        return False
+    # Hidden folders directly under home (.ssh, .aws, .config ...) and AppData.
+    return first.startswith(".") or first.lower() == "appdata"
+
+
+def attached_project_repository(authority: Any, workspace_root: str | Path) -> Path | None:
+    """The turn's attached project folder, when it is a git repository (RU-07).
+
+    The folder comes only from the turn's :class:`PathAuthority`, which the
+    runtime builds from the owner's own project grant -- never from a path a
+    model or tool supplied. It must be the repository's top level (its own
+    ``.git``), outside Raiker's workspace, and not a folder that holds far more
+    than a project (home, a drive root, hidden folders under home, AppData).
+    Anything else answers None and git stays where it was.
+    """
+    if authority is None:
+        return None
+    base = getattr(authority, "base", authority)
+    roots = getattr(base, "roots", ())
+    workspace = Path(workspace_root).resolve()
+    for root in roots[1:]:
+        path = Path(root.path).resolve()
+        if not getattr(root, "writable", False) or path == workspace or workspace in path.parents:
+            continue
+        if path in workspace.parents or _refused_project_root(path):
+            continue
+        marker = path / ".git"
+        if marker.is_symlink() or not (marker.is_dir() or marker.is_file()):
+            continue
+        return path
+    return None
+
+
 def repository_label(workspace_root: str | Path, repo_root: str | Path) -> str:
     """How the owner names this repository: its workspace-relative path.
 

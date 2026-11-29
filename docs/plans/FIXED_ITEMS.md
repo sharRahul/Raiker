@@ -1,5 +1,31 @@
 # Fixed items
 
+## FIXED-1621 — A project's own git folder was not a repository to Build's git tools
+
+**Severity: High. Area: Build / git (RU-07, RU-21). Status: Fixed 2026-11-29.**
+A project created under `~/Raiker Projects` whose folder is a git repository
+answered `git_status` with `tool_failed` and `git_push` with
+`not_a_git_repository`: git tools ran only in a repository picked in Build,
+inside the workspace, or the workspace itself. Re-read against Claude Code
+(working directory plus owner-added directories), Codex (`writable_roots`,
+`.git` read-only), Cursor (the open workspace), Perplexity (folders the owner
+picks, revocable) and Meta Muse (owner-chosen connections), against Hermes
+Agent's unconfined local backend, the owner chose to let git follow the
+folder the owner attached. With no repository picked, a turn in a project now
+uses that project's folder as its repository when all of these hold: the
+folder comes from the owner's project grant through the turn's authority
+(never a path from the model or a tool); it is writable, outside the
+workspace, and has its own `.git` that is not a link; and it is not the home
+folder, a drive root, a hidden folder under home or AppData. A picked
+repository still wins. Agent edits and commands stay in the disposable copy,
+which has no `.git`; Raiker's own git calls keep hooks, filter drivers and
+fsmonitor disabled; commits and pushes keep every check and still ask;
+detaching the folder ends it. Projects says so on the folder's tooltip.
+Evidence: `tests/test_project_repository_root.py` (attached repository used;
+non-repository, home, hidden, AppData, read-only, inside-workspace and linked
+`.git` refused; picked repository preferred), the existing git and broker
+suites, and live RT-POSTURE-04.
+
 ## FIXED-1620 — MXC could only be measured by a Node script outside Raiker, with Microsoft's telemetry on
 
 **Severity: Medium. Area: Native sandbox (RU-05). Status: Fixed 2026-11-29.**
@@ -2969,6 +2995,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1621](#fixed-1621--a-projects-own-git-folder-was-not-a-repository-to-builds-git-tools) | High | Build / git (RU-07, RU-21) | Fixed 2026-11-29 |
 | [FIXED-1620](#fixed-1620--mxc-could-only-be-measured-by-a-node-script-outside-raiker-with-microsofts-telemetry-on) | Medium | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1619](#fixed-1619--windows-could-not-keep-raiker-running-or-restart-it-and-setup-needed-a-terminal) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1618](#fixed-1618--a-paused-goals-running-step-still-read-working) | Low | Goals / Quiet UI | Fixed 2026-11-29 |

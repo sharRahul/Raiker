@@ -1094,13 +1094,21 @@ class ToolBroker:
         selection between turns and a cached answer would quietly commit into
         the repository they stopped working in.
         """
-        return resolve_repository_root(
-            self.workspace_root,
-            # `code_repos` rows are keyed on the principal the API wrote them
-            # under, which is the acting principal itself; `owner_scope` narrows
-            # to it only once that principal names a real account.
-            selected_repository_subpath(self.store, self.owner_scope or self.principal_id),
-        )
+        # `code_repos` rows are keyed on the principal the API wrote them
+        # under, which is the acting principal itself; `owner_scope` narrows
+        # to it only once that principal names a real account.
+        selected = selected_repository_subpath(self.store, self.owner_scope or self.principal_id)
+        if not selected:
+            # RU-07 — with no repository picked, a turn in a project whose
+            # attached folder is a git repository works in that folder. The
+            # folder comes from the owner's project grant via the turn's
+            # authority, never from the model (git.attached_project_repository).
+            from raiker.tools.git import attached_project_repository  # noqa: PLC0415
+
+            project_repo = attached_project_repository(self.path_authority, self.workspace_root)
+            if project_repo is not None:
+                return project_repo
+        return resolve_repository_root(self.workspace_root, selected)
 
     def _with_repository(self, snapshot: dict[str, Any]) -> dict[str, Any]:
         """Name the repository a git proposal was computed against.

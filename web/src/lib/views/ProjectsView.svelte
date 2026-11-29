@@ -803,7 +803,12 @@
                  rather than inside the sentence about the work.
                  The counts and the age use the shared work vocabulary, in
                  the order a thread and a task use. -->
-            <code class="project-root mono">{p.root_kind === "attached" ? p.root_label : p.root_subpath}</code>
+            <code
+              class="project-root mono"
+              title={p.root_kind === "attached"
+                ? "Build edits a copy of this folder. If it is a git repository, Build's git tools work here; commits and pushes still ask. Detach the folder to end that."
+                : undefined}
+            >{p.root_kind === "attached" ? p.root_label : p.root_subpath}</code>
             <WorkMeta
               detail={`${p.session_count} chat${p.session_count === 1 ? "" : "s"}`}
               activityAt={p.is_archived

@@ -19,6 +19,10 @@ in Build, it would be refused in Chat too, and the control that opens it is on
    A local folder must resolve inside your workspace or it is refused; a GitHub
    `owner/repo` coordinate is recorded as a reference and makes no network call
    of its own.
+   A project whose own folder is a git repository needs no separate
+   repository: with none picked, Build's git tools work in that folder. Only a
+   folder you attached qualifies — never your home folder, a drive root or a
+   hidden folder under home — and commits and pushes still ask.
 3. **Decide what the agent may do.** A fresh account has every capability gate
    off. Nothing is broken — you have not opened anything yet. Open only what the
    work needs, on [Permissions](permissions-and-runtime-modes.md).

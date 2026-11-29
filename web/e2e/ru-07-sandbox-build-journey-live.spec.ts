@@ -12,7 +12,8 @@
  * ollama.com so the cloud model answers. No API key is typed anywhere.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
@@ -195,4 +196,48 @@ test("RT-POSTURE-03 — Work in the sandbox runs the tests in the copy and asks 
     await expect(prompt).toBeVisible({ timeout: 60_000 });
     await captureElement(prompt, join(SHOTS, "ru-07-only-git-push-asks.png"));
   }
+});
+
+test("RT-POSTURE-04 — git works in the project's own attached folder, with no repository picked", async ({ page }) => {
+  test.setTimeout(900_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await signInAsOwner(page, BASE);
+  await keepOllamaModel(page);
+  await setUpForBuild(page);
+
+  // No repository picked in Build: clear any the first case left selected.
+  const cleared = await page.request.put(`${BASE}/api/code/repos/selection`, {
+    headers: await csrf(page),
+    data: { repo_id: null },
+  });
+  expect(cleared.status(), await cleared.text()).toBeLessThan(300);
+
+  const project = `RU-07 attached ${Date.now()}`;
+  await page.goto(`${BASE}/#/projects`);
+  await page.getByLabel("New project name").fill(project);
+  await page.getByRole("button", { name: "Create project", exact: true }).click();
+  const folder = join(homedir(), "Raiker Projects", project);
+  await expect.poll(() => existsSync(folder), { timeout: 30_000 }).toBe(true);
+  git(folder, "init", "-q", "-b", "main");
+  git(folder, "-c", "user.name=Raiker Live", "-c", "user.email=live@example.invalid", "commit", "-q", "--allow-empty", "-m", "start");
+
+  await page.getByRole("link", { name: "Build", exact: true }).first().click();
+  await page.getByRole("button", { name: "Add to this turn" }).first().click();
+  await page.getByRole("menuitem", { name: "Work in a project" }).click();
+  await page.getByLabel("Project for this build").selectOption({ label: project });
+  const label = OLLAMA_MODEL_LABEL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  await chooseModelForTurn(page, new RegExp(label, "i"), "Build composer");
+
+  const done = page.getByRole("list", { name: "What Raiker did in this turn" });
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await page.getByLabel("Describe the change").fill("Call your git_status tool once and tell me the result. Do not run any other tool.");
+    const run = page.getByRole("button", { name: "Run", exact: true });
+    await expect(run).toBeEnabled({ timeout: 180_000 });
+    await run.click();
+    await expect(page.getByTestId("turn-control")).toBeHidden({ timeout: 600_000 });
+    if (await done.getByRole("listitem").filter({ hasText: /repository status/i }).first().isVisible().catch(() => false)) break;
+  }
+  await expect(done.getByRole("listitem").filter({ hasText: /Check repository status\s*done/ }).first()).toBeVisible();
+  await expect(page.getByText(/not_a_git_repository/)).toHaveCount(0);
+  await capture(page, join(SHOTS, "ru-07-attached-folder-git.png"));
 });

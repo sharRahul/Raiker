@@ -37,8 +37,13 @@ import {
 } from "./hosted-provider";
 import { ANTHROPIC_KEY, ANTHROPIC_MODEL, LIVE_BASE as BASE } from "./live";
 
-const OUT = join(import.meta.dirname, "..", "..", "output", "playwright", "regular-use");
+const OUT = join(import.meta.dirname, "..", "..", "output", "playwright", process.env.RAIKER_LIVE_TURN_MODEL ? "regular-use-local" : "regular-use");
 const WORKSPACE = process.env.RAIKER_LIVE_ANTHROPIC_WORKSPACE ?? "";
+// E2E-2: set RAIKER_LIVE_TURN_MODEL (a pattern, e.g. "Qwen3.5") to run the
+// journeys on a model already served locally; RU-J1 then skips connecting
+// Anthropic and the screenshots go to a folder of their own.
+const LOCAL_MODEL = process.env.RAIKER_LIVE_TURN_MODEL ?? "";
+const MODEL = LOCAL_MODEL ? new RegExp(LOCAL_MODEL, "i") : /Haiku/;
 
 test.describe.configure({ mode: "serial" });
 
@@ -71,8 +76,24 @@ async function allowIfAsked(page: Page): Promise<boolean> {
 
 test("RU-J1 a new owner connects a model and gets a useful trip plan", async ({ page }) => {
   test.setTimeout(480_000);
-  expect(ANTHROPIC_KEY && WORKSPACE, "set RAIKER_LIVE_ANTHROPIC_KEY and RAIKER_LIVE_ANTHROPIC_WORKSPACE").toBeTruthy();
   await signInAsOwner(page, BASE);
+  if (!LOCAL_MODEL) await connectAnthropic(page);
+  await page.goto(`${BASE}/#/new-chat`);
+  await chooseModelForTurn(page, MODEL);
+  const answer = await ask(
+    page,
+    "My partner and I are going to Kyoto for four days in April. We love temples, gardens and food markets, " +
+      "and we don't care about nightlife. Suggest a day-by-day plan with rough costs in yen, and tell us what " +
+      "we need to book in advance.",
+  );
+  for (const day of ["Day 1", "Day 2", "Day 3", "Day 4"]) expect(answer).toContain(day);
+  expect(answer).toMatch(/¥|yen|JPY/i);
+  expect(answer).toMatch(/book|reserv/i);
+  await capture(page, join(OUT, "j1-trip-plan.png"));
+});
+
+async function connectAnthropic(page: Page): Promise<void> {
+  expect(ANTHROPIC_KEY && WORKSPACE, "set RAIKER_LIVE_ANTHROPIC_KEY and RAIKER_LIVE_ANTHROPIC_WORKSPACE").toBeTruthy();
   const card = await hostedProviderCard(page, BASE, "Anthropic");
   const connect = card.getByRole("button", { name: "Connect", exact: true });
   if (await connect.isVisible().catch(() => false)) {
@@ -88,25 +109,13 @@ test("RU-J1 a new owner connects a model and gets a useful trip plan", async ({ 
   }
   await keepModelAvailable(page, card, ANTHROPIC_MODEL);
   await checkModelReady(page, await hostedProviderCard(page, BASE, "Anthropic"));
-  await page.goto(`${BASE}/#/new-chat`);
-  await chooseModelForTurn(page, /Haiku/);
-  const answer = await ask(
-    page,
-    "My partner and I are going to Kyoto for four days in April. We love temples, gardens and food markets, " +
-      "and we don't care about nightlife. Suggest a day-by-day plan with rough costs in yen, and tell us what " +
-      "we need to book in advance.",
-  );
-  for (const day of ["Day 1", "Day 2", "Day 3", "Day 4"]) expect(answer).toContain(day);
-  expect(answer).toMatch(/¥|yen|JPY/i);
-  expect(answer).toMatch(/book|reserv/i);
-  await capture(page, join(OUT, "j1-trip-plan.png"));
-});
+}
 
 test("RU-J2 a current question is answered from the web, with sources", async ({ page }) => {
   test.setTimeout(600_000);
   await signInAsOwner(page, BASE);
   await page.goto(`${BASE}/#/new-chat`);
-  await chooseModelForTurn(page, /Haiku/);
+  await chooseModelForTurn(page, MODEL);
   const prompt =
     "What is the latest stable release of Python, and what are the three changes in it most likely to " +
     "affect an existing Django app? Link the official release notes.";
@@ -118,7 +127,7 @@ test("RU-J2 a current question is answered from the web, with sources", async ({
     await capture(page, join(OUT, "j2a-web-off.png"));
     await setPermission(page, BASE, "Web fetch", "Turn on", "I want Raiker to look things up on the web");
     await page.goto(`${BASE}/#/new-chat`);
-    await chooseModelForTurn(page, /Haiku/);
+    await chooseModelForTurn(page, MODEL);
     answer = await ask(page, prompt);
     for (let round = 0; round < 3 && (await allowIfAsked(page)); round += 1) answer = await lastAnswer(page);
   }
@@ -131,7 +140,7 @@ test("RU-J3 a budget attached to Chat is read correctly", async ({ page }) => {
   test.setTimeout(420_000);
   await signInAsOwner(page, BASE);
   await page.goto(`${BASE}/#/new-chat`);
-  await chooseModelForTurn(page, /Haiku/);
+  await chooseModelForTurn(page, MODEL);
   await page.getByRole("button", { name: "Add to this turn" }).first().click();
   const attach = page.getByRole("menuitem", { name: /attach|file/i }).first();
   if (await attach.isVisible().catch(() => false)) await attach.click();
@@ -198,7 +207,7 @@ test("RU-J4 Build creates tested code in a project and changes it safely", async
   await page.getByRole("button", { name: "Add to this turn" }).first().click();
   await page.getByRole("menuitem", { name: "Work in a project" }).click();
   await page.getByLabel("Project for this build").selectOption({ label: name });
-  await chooseModelForTurn(page, /Haiku/, "Build composer");
+  await chooseModelForTurn(page, MODEL, "Build composer");
 
   async function build(request: string): Promise<void> {
     await page.getByLabel("Describe the change").fill(request);
@@ -234,7 +243,7 @@ test("RU-J5 something the owner asks Raiker to remember is used later", async ({
   test.setTimeout(600_000);
   await signInAsOwner(page, BASE);
   await page.goto(`${BASE}/#/new-chat`);
-  await chooseModelForTurn(page, /Haiku/);
+  await chooseModelForTurn(page, MODEL);
   const request = "Please remember that I prefer metric units, and that my dentist is Dr. Okafor, usually on Thursdays.";
   await ask(page, request);
   // A fresh account keeps Memory store off; the approval card says so in plain
@@ -245,7 +254,7 @@ test("RU-J5 something the owner asks Raiker to remember is used later", async ({
     await capture(page, join(OUT, "j5a-memory-store-off.png"));
     await setPermission(page, BASE, "Memory store", "Turn on", "I want Raiker to remember things I ask it to");
     await page.goto(`${BASE}/#/new-chat`);
-    await chooseModelForTurn(page, /Haiku/);
+    await chooseModelForTurn(page, MODEL);
     await ask(page, request);
   }
   for (let round = 0; round < 6 && (await allowIfAsked(page)); round += 1) await lastAnswer(page);
@@ -255,7 +264,7 @@ test("RU-J5 something the owner asks Raiker to remember is used later", async ({
   await expect(memories.getByRole("heading", { name: /(?=.*Okafor)(?=.*Thursday)/i }).first()).toBeVisible();
   await capture(page, join(OUT, "j5a-remember.png"));
   await page.getByRole("button", { name: "New chat" }).first().click();
-  await chooseModelForTurn(page, /Haiku/);
+  await chooseModelForTurn(page, MODEL);
   const answer = await ask(page, "Which day do I usually see my dentist, and who is it?");
   expect(answer).toMatch(/Okafor/);
   expect(answer).toMatch(/Thursday/i);

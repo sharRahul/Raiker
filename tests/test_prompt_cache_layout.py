@@ -122,10 +122,34 @@ def test_local_templates_never_see_a_system_message_mid_conversation() -> None:
     ])
     assert [message.role for message in folded] == ["system", "user", "assistant", "user"]
     assert folded[-1].content == "<turn_context>\nclock 09:05\n</turn_context>\n\nnext"
-    # Before the conversation starts, turn context stays a system message.
+    # Before the conversation starts, turn context joins the one system message.
     first = fold_turn_context([
         ModelMessage(role="system", content="rules"),
         ModelMessage(role="system", content="clock", turn_context=True),
         ModelMessage(role="user", content="hi"),
     ])
-    assert [message.role for message in first] == ["system", "system", "user"]
+    assert [message.role for message in first] == ["system", "user"]
+    assert first[0].content == "rules\n\nclock"
+
+
+def test_every_system_message_reaches_the_model_as_one_first_message() -> None:
+    """E2E-2 (2026-11-29) — Qwen3.5's template accepts one system message, first.
+
+    Raiker sent its instructions as several system messages; the template
+    raised *System message must be at the beginning* and llama.cpp answered 500.
+    """
+    from raiker.models.contracts import ModelMessage, fold_turn_context
+
+    folded = fold_turn_context(
+        [
+            ModelMessage(role="system", content="You are Raiker."),
+            ModelMessage(role="system", content="Owner preferences."),
+            ModelMessage(role="user", content="Plan Kyoto."),
+            ModelMessage(role="system", content="Late note."),
+            ModelMessage(role="user", content="Go on."),
+        ]
+    )
+    roles = [message.role for message in folded]
+    assert roles.count("system") == 1 and roles[0] == "system"
+    assert "Owner preferences." in folded[0].content
+    assert "Late note." in folded[-1].content

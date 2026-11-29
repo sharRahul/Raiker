@@ -302,6 +302,7 @@ export function modelProfile(over: Partial<ModelProfile> = {}): ModelProfile {
     selected: false,
     connection_configured: false,
     environment_credential_env: null,
+    served_model_name: null,
     model_locations: {},
     routing_data_collection: "",
     routing_sort: "",

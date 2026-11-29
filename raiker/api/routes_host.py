@@ -214,7 +214,12 @@ async def set_host_service(
     command can never describe different registrations. Per-user and without
     elevation on every platform; loopback only, like Restart.
     """
-    from raiker.app.service import handover_command, install, service_plan, uninstall  # noqa: PLC0415
+    from raiker.app.service import (  # noqa: PLC0415
+        handover_command,
+        install,
+        service_plan,
+        uninstall,
+    )
 
     _require_loopback(request)
     plan = service_plan(_control(request).workspace_root, port=_port(request))

@@ -4749,6 +4749,7 @@ export type ModelProfileView = {
   selected: boolean;
   connection_configured: boolean;
   environment_credential_env: string | null;
+  served_model_name: string | null;
   usage_admin_configured: boolean;
   workspace_configured: boolean;
   routing_data_collection: string;

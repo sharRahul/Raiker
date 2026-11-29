@@ -1,3 +1,29 @@
+## E2E-2 local model and PL-3 GitHub — found 2026-11-29
+
+Found while running the regular-use journeys on Qwen3.5 9B (llama.cpp, CUDA,
+RTX 4080 SUPER) and connecting a GitHub token. Fixed in the same round:
+[FIXED-1628](FIXED_ITEMS.md#fixed-1628--choosing-a-served-local-model-for-a-turn-refused-the-turn),
+[FIXED-1629](FIXED_ITEMS.md#fixed-1629--a-downloaded-qwen35-9b-never-reached-the-model-library),
+[FIXED-1630](FIXED_ITEMS.md#fixed-1630--qwen35-refused-every-chat-turn-with-http-500),
+[FIXED-1631](FIXED_ITEMS.md#fixed-1631--a-served-gguf-was-called-local-gguf-everywhere-never-by-its-name).
+
+- **Build turn on Qwen3.5 9B never reaches an outcome (RU-J4).** The turn
+  produced no approval and no outcome within the journey's wait. Needs the
+  turn's event log to tell a slow model from a stalled tool loop.
+- **The Hugging Face picker offers vision projectors as models.** `mmproj-*.gguf`
+  rows read *GGUF · Ready to deploy* beside the real quantisations.
+- **The built-in GitHub connection has no activities.** It reads *Import its
+  manifest to add them*; an owner must write an OpenAPI file before GitHub can
+  be used.
+- **The connector egress allowlist has no screen.** `api.github.com` must be in
+  `RAIKER_CONNECTOR_EGRESS_ALLOWLIST`, so a connected, permitted GitHub still
+  reads *Blocked at "Usable now"* with nothing the owner can press.
+- **Read only hides the way to Permissions.** After choosing *Read only*, the
+  card still says *Turn it on in Permissions* but *Open GitHub in Permissions*
+  is gone.
+- **The release page has no `SHA256SUMS.txt`.** RU-01 asks for one; v0.9.0 keeps
+  its checksums only in the `release-channel` workflow artifact.
+
 ## Open RU qualification — review 2026-11-28
 
 The repository is synced with `origin/main`. RU-11, RU-12 and RU-15 already

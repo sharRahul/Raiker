@@ -24770,6 +24770,18 @@
             "title": "Selected",
             "type": "boolean"
           },
+          "served_model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Served Model Name"
+          },
           "supports_reasoning": {
             "default": false,
             "title": "Supports Reasoning",

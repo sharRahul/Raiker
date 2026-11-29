@@ -223,3 +223,32 @@ def test_choosing_a_model_then_sending_is_checked_not_refused(tmp_path: Path) ->
     store.invalidate_model_readiness("owner", "anthropic-hosted", reason_code="model_selection_changed")
     assert asyncio.run(service.require_ready_async("owner", "anthropic-hosted", "claude")).ready
     assert calls["n"] == 2
+
+
+def test_choosing_a_served_local_slot_in_the_composer_is_rechecked_not_refused(tmp_path: Path) -> None:
+    """E2E-2 (2026-11-29) — choosing *Local GGUF* for a turn refused the turn.
+
+    Picking a model marks its observation ``model_selection_changed``. The
+    re-check for that reason covered only profiles with a saved credential, and
+    Raiker's own managed llama.cpp slot has none, so the first local turn read
+    *This model connection must be checked again*.
+    """
+    store = SQLiteStore(tmp_path)
+    store.save_configured_model("owner", "raiker-local-llama-cpp", "local-gguf")
+    calls = {"n": 0}
+
+    class Probe:
+        def resolve_key(self, owner: str, profile: str, model: str) -> ModelReadinessKey:
+            return ModelReadinessKey(owner, profile, model, "loopback")
+
+        async def check(self, key: ModelReadinessKey) -> ModelReadiness:
+            calls["n"] += 1
+            return ModelReadiness(key=key, state=ModelReadinessState.READY, checked_at=None, expires_at=None,
+                                  summary="ok", reason_code="model_ready", remediation="", evidence={})
+
+    service = ModelReadinessService(store, probe=Probe())
+    asyncio.run(service.check("owner", "raiker-local-llama-cpp", "local-gguf", "loopback"))
+    store.invalidate_model_readiness("owner", "raiker-local-llama-cpp", reason_code="model_selection_changed")
+    ready = asyncio.run(service.require_ready_async("owner", "raiker-local-llama-cpp", "local-gguf"))
+    assert ready.ready
+    assert calls["n"] == 2

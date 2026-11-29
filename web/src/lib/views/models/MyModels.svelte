@@ -31,7 +31,7 @@
   import ProviderUsagePanel from "./ProviderUsagePanel.svelte";
   import { providerName } from "../../format";
   import { inferenceLabel, inferenceLocation } from "../../inferenceLocation";
-  import { modelName } from "../../modelPresentation";
+  import { profileModelName } from "../../modelPresentation";
   import { isChoosableModel, openModelSetup, readinessForProfile } from "../../modelReadiness.svelte";
   import { readinessLabel, UNPINNED_MODEL } from "../../modelReadinessLabels";
   import { WORK_SURFACES, rememberSurfaceModel, type Surface } from "../../surfaceModel.svelte";
@@ -80,7 +80,7 @@
   function rowName(profile: ModelProfile): string {
     return !profile.model || profile.model === UNPINNED_MODEL
       ? providerName(profile.provider)
-      : modelName(profile.model);
+      : profileModelName(profile);
   }
 
   const SURFACE_LABEL: Record<string, string> = {

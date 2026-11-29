@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ModelDecision, ModelProfile } from "../apiTypes";
   import { profileLabel } from "../format";
-  import { modelName } from "../modelPresentation";
+  import { modelName, profileModelName } from "../modelPresentation";
   import {
     isChoosableModel,
     openModelSetup,
@@ -230,7 +230,7 @@
       ) ?? selectedProfile
     );
   });
-  const label = $derived(active ? modelName(active.model) : "Not selected");
+  const label = $derived(active ? profileModelName(active) : "Not selected");
 
   function select(profile: ModelProfile) {
     const selectsDefault =
@@ -327,12 +327,12 @@
       <div class="default-note">
         <p class="default-line">
           <span>Default model</span>
-          <strong>{selectedProfile ? modelName(selectedProfile.model) : "None chosen"}</strong>
+          <strong>{selectedProfile ? profileModelName(selectedProfile) : "None chosen"}</strong>
         </p>
         {#if overridden && active}
           <p class="default-line">
             <span>This work uses</span>
-            <strong>{modelName(active.model)}</strong>
+            <strong>{profileModelName(active)}</strong>
             <button type="button" class="reset-default" {disabled} onclick={resetToDefault}>
               Reset to default
             </button>
@@ -424,7 +424,7 @@
               <ProviderLogo provider={profile.provider} />
               <!-- Inside the name's cell: the row is a three-column grid
                    (logo, name, check), and a fourth item clipped at the menu edge. -->
-              <span class="model-name">{modelName(profile.model)}{#if selectedProfile !== null && sameChoice(profile, selectedProfile)}<span class="model-default-tag">Default</span>{/if}</span>
+              <span class="model-name">{profileModelName(profile)}{#if selectedProfile !== null && sameChoice(profile, selectedProfile)}<span class="model-default-tag">Default</span>{/if}</span>
               {#if active?.profile_id === profile.profile_id && active?.model === profile.model}<Icon
                   name="check"
                   size="sm"

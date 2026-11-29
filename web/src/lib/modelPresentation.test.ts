@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chatCandidates, imageCandidates, modelName } from "./modelPresentation";
+import { chatCandidates, imageCandidates, modelName, profileModelName } from "./modelPresentation";
 
 describe("modelName", () => {
   it("turns provider model identifiers into concise product names", () => {
@@ -87,5 +87,12 @@ describe("models that draw rather than talk", () => {
     expect(chatCandidates(["gpt-4o", "gpt-image-1", "gemini-2.5-flash-image"])).toEqual([
       "gpt-4o",
     ]);
+  });
+});
+
+describe("profileModelName (E2E-2)", () => {
+  it("names a llama.cpp slot for the model it serves, not its alias", () => {
+    expect(profileModelName({ model: "Local GGUF", served_model_name: "Qwen3.5-9B" })).toBe("Qwen3.5-9B");
+    expect(profileModelName({ model: "Local GGUF", served_model_name: null })).toBe("Local GGUF");
   });
 });

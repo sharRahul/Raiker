@@ -30,7 +30,7 @@
     type ProviderErrorGuidance,
   } from "../providerErrors";
   import { inferenceLabel, inferenceLocation } from "../inferenceLocation";
-  import { modelName } from "../modelPresentation";
+  import { modelName, profileModelName } from "../modelPresentation";
   import { readinessLabel, UNPINNED_MODEL } from "../modelReadinessLabels";
   import { modelBetaStatus, withBetaStatus } from "../betaStatus";
   import { EXPERIMENTAL_PROVIDER_NOTE, isBetaSupportedProvider } from "../providerSupport";
@@ -1216,7 +1216,7 @@
         <div class="profile-copy">
           <!-- The heading names the model; what it is for is the first fact
                under it rather than an eyebrow above it. -->
-          <h2 id="profile-card-title">{modelName(inForce.model)}</h2>
+          <h2 id="profile-card-title">{profileModelName(inForce)}</h2>
           <p class="profile-facts">
             <span>Model in use</span>
             <span>{providerName(inForce.provider)}</span>

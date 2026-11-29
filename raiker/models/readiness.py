@@ -1105,7 +1105,9 @@ class ModelReadinessService:
                 _has_merely_expired(readiness)
                 or _nothing_has_been_measured(readiness, connected)
                 or _managed_slot_reloaded(readiness, managed)
-                or _connection_just_saved(readiness, connected)
+                # Raiker's managed slot has no saved credential, but choosing it
+                # is the same deliberate act (E2E-2, 2026-11-29).
+                or _connection_just_saved(readiness, connected | managed)
             ):
                 continue
             try:

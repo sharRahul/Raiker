@@ -62,7 +62,7 @@ def _value(reader: _Reader, value_type: int) -> Any:
     return reader.unpack(fmt)[0]
 
 
-def read_gguf_metadata(path: Path, max_header_bytes: int = 8_388_608) -> GgufMetadata:
+def read_gguf_metadata(path: Path, max_header_bytes: int = 67_108_864) -> GgufMetadata:
     with path.open("rb") as stream:
         reader = _Reader(stream, max_header_bytes)
         if reader.read(4) != b"GGUF":

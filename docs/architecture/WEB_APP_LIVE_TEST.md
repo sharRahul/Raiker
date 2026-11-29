@@ -3530,6 +3530,28 @@ to the git tools, and the push needs an HTTPS remote on an allowed host
 ([TO_BE_FIXED](../plans/TO_BE_FIXED.md#ru-07-build-journey-on-windows--found-2026-11-29)).
 RT-POSTURE-01/02 pass again after their spec followed the *Default mode* panel.
 
+## Result — 2026-11-29 (E2E-2 local llama.cpp model on Windows)
+
+On the Windows test PC (RTX 4080 SUPER, 16 GB) from a source checkout, a fresh
+workspace served by `python -m raiker.api.serve --port 8765`. Model:
+`unsloth/Qwen3.5-9B-GGUF` `Q4_K_M` (5.3 GB), downloaded, verified and served by
+Raiker's CUDA llama.cpp build. Specs: `web/e2e/beta-gpu-local-live.spec.ts`
+(RT-GPU-01..03) and `web/e2e/regular-use-live.spec.ts` with
+`RAIKER_LIVE_TURN_MODEL="Local GGUF"` (screenshots to
+`output/playwright/regular-use-local/`). Captures `output/e2e2/models.png` and
+`output/e2e2/chat.png` were inspected.
+
+| Case | Check | Result |
+|---|---|---|
+| RT-GPU-01 | Raiker recommends and installs the CUDA llama.cpp build for this GPU | ✅ |
+| RT-GPU-02 | Approve a model folder, download a 0.5B GGUF, serve it, a Chat turn answers *Paris* on the GPU | ✅ after FIXED-1628 (the turn was refused) |
+| RT-GPU-03 | Qwen3.5 9B downloaded, indexed, served entirely on the GPU | ✅ after FIXED-1629 (it never reached the library) |
+| RU-J1 (local) | Kyoto four-day plan with yen costs and what to book | ✅ after FIXED-1630 (HTTP 500 from the chat template) |
+| RU-J3 (local) | Attached budget read correctly | ✅ |
+| RU-J4 (local) | Build creates and tests `pricing.py` | ❌ no approval or outcome in the journey's wait (TO_BE_FIXED) |
+| RU-J5 (local) | Remember and recall in a new chat | not run (serial run stopped at RU-J4) |
+| RT-MODEL-NAME-01 | Models card, list and composer name the served model *Qwen3.5-9B*, not *Local GGUF* | ✅ after FIXED-1631 |
+
 ## Result — 2026-11-29 (RU-13 supervised Windows host)
 
 On the Windows test PC (Windows 11 build 26300) from a source checkout, a host

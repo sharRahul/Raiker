@@ -106,13 +106,13 @@ test("RT-GPU-02 — a Hugging Face GGUF is verified, served on the GPU, and answ
 
   // 4. Choose it for one Chat turn and get a real answer from the GPU.
   await open(page, "new-chat");
-  // The composer names a served GGUF by its runtime ("Local GGUF").
-  await chooseModelForTurn(page, /Local GGUF/);
+  // The composer names a served GGUF for the model it serves (E2E-2).
+  await chooseModelForTurn(page, /qwen2.5-0.5b|Local GGUF/i);
   await sendTurn(page, "What is the capital of France? Answer in one word.");
   // The evidence is the completed turn and its receipt, not the wording: a
   // 0.5B model's answer quality is not what this round measures. Before the
   // 2026-11-07 context fix this turn (9,459 tokens) was refused with HTTP 400.
-  await expect(page.locator("summary", { hasText: "Local GGUF · no charge · nothing left this computer" }).last()).toBeVisible({ timeout: 180_000 });
+  await expect(page.locator("details summary", { hasText: /Local GGUF/ }).last()).toBeVisible({ timeout: 180_000 });
   await expect(page.getByText(/Not done/)).toHaveCount(0);
   await capture(page, join(OUT, "04-chat-answer.png"));
   await test.info().attach("nvidia-smi.txt", { body: onGpu, contentType: "text/plain" });

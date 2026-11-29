@@ -1,5 +1,45 @@
 # Fixed items
 
+## FIXED-1628 — Choosing a served local model for a turn refused the turn
+
+**Severity: High. Area: Models (E2E-2). Status: Fixed 2026-11-29.**
+Picking *Local GGUF* in the composer marks its readiness observation
+`model_selection_changed`. The automatic re-check for that reason covered only
+profiles with a saved credential; Raiker's own llama.cpp slot has none, so a
+fresh owner's first local turn ended *Not done — This model connection must be
+checked again*. The owner's choice of a slot Raiker serves now re-checks it the
+same way (`raiker/models/readiness.py`); covered by
+`test_choosing_a_served_local_slot_in_the_composer_is_rechecked_not_refused`.
+
+## FIXED-1629 — A downloaded Qwen3.5 9B never reached the model library
+
+**Severity: High. Area: Models (E2E-2). Status: Fixed 2026-11-29.**
+The download said *GGUF downloaded and indexed*, but the library scan read
+GGUF headers only up to 8 MiB. Qwen3.5's ~250k-token vocabulary makes a larger
+header, so the reader raised `gguf_header_too_large` and the scan skipped the
+file without a word; no slot could serve it. The bound is now 64 MiB
+(`raiker/models/gguf.py`); covered by
+`test_a_large_modern_vocabulary_fits_the_default_header_limit`.
+
+## FIXED-1630 — Qwen3.5 refused every Chat turn with HTTP 500
+
+**Severity: High. Area: Models (E2E-2). Status: Fixed 2026-11-29.**
+Raiker sent its instructions as several leading system messages. Qwen3.5's
+chat template accepts one system message, first, and raised *System message
+must be at the beginning*; llama.cpp answered 500 and RU-J1 ended *Not done*.
+`fold_turn_context` now joins leading system messages into one and folds any
+later one into the next user message; covered by
+`test_every_system_message_reaches_the_model_as_one_first_message`.
+
+## FIXED-1631 — A served GGUF was called Local GGUF everywhere, never by its name
+
+**Severity: Medium. Area: Quiet UI (E2E-2). Status: Fixed 2026-11-29.**
+The composer chip, the Models page card and the model list named a llama.cpp
+slot by its alias, so the owner could not tell which model answered. Profiles
+now carry `served_model_name` (the library model deployed into the slot) and the
+UI shows it: *Qwen3.5-9B* in the composer, the card and the list. Verified live
+with screenshots on 2026-11-29.
+
 ## FIXED-1627 — The release draft failed: its asset selector ran without Raiker installed
 
 **Severity: High. Area: Release (RU-01). Status: Fixed 2026-11-29.**
@@ -3089,6 +3129,10 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1631](#fixed-1631--a-served-gguf-was-called-local-gguf-everywhere-never-by-its-name) | Medium | Quiet UI (E2E-2) | Fixed 2026-11-29 |
+| [FIXED-1630](#fixed-1630--qwen35-refused-every-chat-turn-with-http-500) | High | Models (E2E-2) | Fixed 2026-11-29 |
+| [FIXED-1629](#fixed-1629--a-downloaded-qwen35-9b-never-reached-the-model-library) | High | Models (E2E-2) | Fixed 2026-11-29 |
+| [FIXED-1628](#fixed-1628--choosing-a-served-local-model-for-a-turn-refused-the-turn) | High | Models (E2E-2) | Fixed 2026-11-29 |
 | [FIXED-1627](#fixed-1627--the-release-draft-failed-its-asset-selector-ran-without-raiker-installed) | High | Release (RU-01) | Fixed 2026-11-29 |
 | [FIXED-1626](#fixed-1626--ci-went-red-the-restart-test-predated-owns_host) | Medium | CI (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1625](#fixed-1625--on-linux-keep-raiker-running-stopped-at-sign-out-and-supervised-nothing) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |

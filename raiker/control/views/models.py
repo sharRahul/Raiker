@@ -95,6 +95,8 @@ class ModelProfileView(View):
     # authorize a key that already lives in their environment (the migration
     # path from the retired RAIKER_MODEL_EGRESS_ALLOWLIST) without pasting it.
     environment_credential_env: str | None = None
+    # The library model a llama.cpp slot serves ("Qwen3.5-9B"); None elsewhere.
+    served_model_name: str | None = None
     usage_admin_configured: bool = False
     workspace_configured: bool = False
     # OpenRouter routing preferences saved with the connection; "" is the

@@ -178,8 +178,15 @@ def fold_turn_context(messages: Sequence[ModelMessage]) -> list[ModelMessage]:
     pending: list[str] = []
     started = False
     for message in messages:
-        if message.role == "system" and message.turn_context and started:
+        # Some templates (Qwen3.5's) accept exactly one system message, first:
+        # any system message once the conversation has started is folded too.
+        if message.role == "system" and started:
             pending.append(message.content)
+            continue
+        if message.role == "system" and out:
+            # Leading system messages become one (E2E-2, 2026-11-29).
+            first = out[0]
+            out[0] = replace(first, content=f"{first.content}\n\n{message.content}")
             continue
         if message.role != "system":
             started = True

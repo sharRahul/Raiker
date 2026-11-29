@@ -38,3 +38,20 @@ def test_rejects_non_gguf_and_headers_over_limit(tmp_path: Path) -> None:
     large.write_bytes(_gguf("x" * 400))
     with pytest.raises(ValueError, match="gguf_header_too_large"):
         read_gguf_metadata(large, max_header_bytes=64)
+
+
+def test_a_large_modern_vocabulary_fits_the_default_header_limit(tmp_path: Path) -> None:
+    """E2E-2 (2026-11-29) — Qwen3.5 9B was downloaded, then left out of the library.
+
+    Its ~250k-token vocabulary and merges make a header of about 10 MB, over the
+    old 8 MiB default, so the scan skipped the file and no slot could serve it.
+    """
+    tokens = [f"token-{i:06d}-piece-of-text" for i in range(250_000)]
+    vocab = struct.pack("<IQ", 8, len(tokens)) + b"".join(_string(token) for token in tokens)
+    header = _gguf("Qwen3.5-9B")
+    header = header[:4] + struct.pack("<IQQ", 3, 0, 3) + header[24:]
+    header += _string("tokenizer.ggml.tokens") + struct.pack("<I", 9) + vocab
+    assert len(header) > 8_388_608
+    model = tmp_path / "Qwen3.5-9B-Q4_K_M.gguf"
+    model.write_bytes(header)
+    assert read_gguf_metadata(model).name == "Qwen3.5-9B"

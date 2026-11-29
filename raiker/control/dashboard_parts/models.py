@@ -268,6 +268,10 @@ class ModelService:
             and _runs_on_this_platform(p)
         )
 
+        # E2E-2 (2026-11-29) — a llama.cpp slot is named for the model it
+        # serves ("Qwen3.5-9B"), not only "Local GGUF", wherever a profile is.
+        served_names = _served_model_names(self.store, acting_principal_id)
+
         def _profile_view(
             profile: Any, effective_model: str, *, selected: bool
         ) -> ModelProfileView:
@@ -318,6 +322,7 @@ class ModelService:
                 ),
                 routing_sort=str((saved_connection or {}).get("routing_sort", "")),
                 connection_label=str((saved_connection or {}).get("label", "")),
+                served_model_name=served_names.get(profile.profile_id),
                 backup_key_count=credential_pool.backup_count(saved_connection),
                 key_pool_status=credential_pool.describe(profile.profile_id, saved_connection),
                 allows_link_local=connection_allows_link_local(saved_connection),
@@ -2208,3 +2213,18 @@ def _effective_endpoint_kind(profile: Any, saved_connection: dict[str, str] | No
 
     kind = classify_endpoint(endpoint)
     return kind if kind in {"local_machine", "private_network", "remote_hosted"} else shipped
+
+
+def _served_model_names(store: Any, owner: str | None) -> dict[str, str]:
+    """Slot profile id -> the name of the library model deployed into it."""
+    if not owner:
+        return {}
+    try:
+        names = {model.model_id: model.name for model in store.list_local_models(owner)}
+        return {
+            str(record["slot_profile_id"]): names[str(record["model_id"])]
+            for record in store.list_local_runtime_deployments()
+            if record.get("owner_principal_id") == owner and str(record["model_id"]) in names
+        }
+    except Exception:  # noqa: BLE001 - a name is a nicety; the alias still works
+        return {}

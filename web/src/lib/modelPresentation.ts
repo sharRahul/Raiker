@@ -131,3 +131,13 @@ export function chatCandidates(models: string[]): string[] {
 export function imageCandidates(models: string[]): string[] {
   return models.filter((model) => IS_AN_IMAGE_MODEL.some((pattern) => pattern.test(model)));
 }
+
+/**
+ * What to call the model a profile runs: a llama.cpp slot is named for the
+ * library model it serves ("Qwen3.5-9B"), not its alias "Local GGUF"
+ * (E2E-2, 2026-11-29).
+ */
+export function profileModelName(profile: { model: string; served_model_name?: string | null }): string {
+  const served = (profile.served_model_name ?? "").trim();
+  return served || modelName(profile.model);
+}

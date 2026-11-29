@@ -3080,6 +3080,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1626](#fixed-1626--ci-went-red-the-restart-test-predated-owns_host) | Medium | CI (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1625](#fixed-1625--on-linux-keep-raiker-running-stopped-at-sign-out-and-supervised-nothing) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1624](#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it) | High | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1623](#fixed-1623--a-push-to-github-was-refused-until-the-owner-allow-listed-githubcom) | Medium | Build / git (RU-07) | Fixed 2026-11-29 |

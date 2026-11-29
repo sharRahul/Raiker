@@ -52,3 +52,17 @@ afterEach(() => {
   resetWorkProject();
   resetWorkDrafts();
 });
+
+// Tests assert formatted money such as `$0.0123`. Node takes its default
+// locale from the operating system, so on a Windows machine set to English
+// (India) the same call printed `US$0.0123` and three tests failed while CI,
+// on en-US Linux, passed. Pin the default number locale for tests only; an
+// explicit locale passed by the code under test is still honoured.
+{
+  const NativeNumberFormat = Intl.NumberFormat;
+  const pinned = function (locales?: string | string[], options?: Intl.NumberFormatOptions) {
+    return new NativeNumberFormat(locales ?? "en-US", options);
+  } as unknown as typeof Intl.NumberFormat;
+  pinned.supportedLocalesOf = NativeNumberFormat.supportedLocalesOf;
+  Intl.NumberFormat = pinned;
+}

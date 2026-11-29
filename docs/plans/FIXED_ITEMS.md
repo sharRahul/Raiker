@@ -1,5 +1,32 @@
 # Fixed items
 
+## FIXED-1617 — Web unit tests failed on a Windows machine outside the US locale
+
+**Severity: Low. Area: Tests / Windows. Status: Fixed 2026-11-29.** Found on
+the timed Windows first run: on a PC set to English (India), `vitest` failed
+three tests in `threadInsights.test.ts` and `turnReceipt.test.ts` — they expect
+`$0.0123` and Node, taking its default locale from Windows, printed `US$0.0123`.
+CI on en-US Linux stayed green, so the failure showed only on a contributor's
+machine. The shared test setup now pins the *default* number locale to en-US
+for tests; a locale passed explicitly is still honoured, and the app itself
+still formats in the viewer's locale. Evidence: `web/src/test-setup.ts`; the
+full web suite passes on that PC.
+
+## FIXED-1616 — The composer said Standard after the owner chose Ask first
+
+**Severity: Low. Area: Chat / first run (RU-09). Status: Fixed 2026-11-29.**
+Found on the timed Windows first run (RT-RU09-WIN-07): first run asks *how
+I'll ask* and the owner answers *Ask first*; the first chat then showed a chip
+labelled *How much Raiker does without asking: Standard* — a second answer to
+the same question, in a word first run never used. *Standard* means the
+conversation follows the owner's settings; the chip now names those settings by
+their posture (*Ask first*, *Work in the sandbox* or *Read-only*, read the same
+way Permissions reads it), its accessible name says *Standard (Ask first)*, and
+the menu's Standard entry adds *Your posture: Ask first.* A mix of modes that
+matches no posture keeps *Standard*; *Careful* and *Within limits* are
+unchanged. Evidence: `web/src/lib/components/ProfileChip.test.ts`; live in
+[WEB_APP_LIVE_TEST](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-09-timed-first-run-on-windows).
+
 ## FIXED-1615 — The setup conversation misnamed the posture and a Fable model
 
 **Severity: Low. Area: First run / Models (RU-09). Status: Fixed 2026-11-29.**
@@ -2887,6 +2914,8 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1617](#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale) | Low | Tests / Windows | Fixed 2026-11-29 |
+| [FIXED-1616](#fixed-1616--the-composer-said-standard-after-the-owner-chose-ask-first) | Low | Chat / first run (RU-09) | Fixed 2026-11-29 |
 | [FIXED-1615](#fixed-1615--the-setup-conversation-misnamed-the-posture-and-a-fable-model) | Low | First run / Models (RU-09) | Fixed 2026-11-29 |
 | [FIXED-1614](#fixed-1614--first-run-called-the-command-sandbox-done-while-its-check-said-the-runner-was-missing) | Medium | Health / first run (RU-08) | Fixed 2026-11-29 |
 | [FIXED-1613](#fixed-1613--first-run-said-three-things-over-seven-steps) | Medium | First run (RU-09) | Fixed 2026-11-29 |

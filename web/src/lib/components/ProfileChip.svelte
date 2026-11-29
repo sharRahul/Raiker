@@ -7,11 +7,16 @@
    * When the account's approval mode is not "ask", the menu says so and points
    * at Permissions › Advanced, where that mode is set. Careful still asks: the
    * runtime lets a turn's `ask` override an automatic mode.
+   *
+   * RU-09 — on Standard the chip names the owner's posture (*Ask first*, *Work
+   * in the sandbox*, *Read-only*), the word first run just used, rather than a
+   * second answer to the same question. A mix of modes keeps *Standard*.
    */
   import { onMount } from "svelte";
   import { api } from "../api";
   import { APPROVAL_MODES, type ApprovalMode } from "../approvalMode";
   import { CONVERSATION_PROFILES, profileLabel, type ConversationProfile } from "../conversationProfile";
+  import { POSTURES, currentPosture, type PostureId } from "../postures";
   import Icon from "./Icon.svelte";
 
   let {
@@ -29,6 +34,7 @@
 
   let open = $state(false);
   let mode = $state<ApprovalMode | null>(null);
+  let posture = $state<PostureId | "custom">("custom");
   let root = $state<HTMLDivElement>();
   let trigger = $state<HTMLButtonElement>();
 
@@ -40,10 +46,26 @@
         mode = null;
       }
     })();
+    void (async () => {
+      try {
+        posture = currentPosture(await api.capabilityGates());
+      } catch {
+        posture = "custom";
+      }
+    })();
   });
 
   const relaxedMode = $derived(mode !== null && mode !== "manual" ? mode : null);
   const modeLabel = $derived(APPROVAL_MODES.find((item) => item.mode === relaxedMode)?.label ?? "");
+  /* Work in the sandbox is a posture only with the sandbox approval mode (as Permissions reads it). */
+  const postureLabel = $derived.by(() => {
+    const id = posture === "sandbox" && mode !== "sandbox" ? "custom" : posture;
+    return POSTURES.find((item) => item.id === id)?.label ?? null;
+  });
+  const chipText = $derived(profile === "standard" && postureLabel !== null ? postureLabel : profileLabel(profile));
+  const chipAria = $derived(
+    profile === "standard" && postureLabel !== null ? `Standard (${postureLabel})` : profileLabel(profile),
+  );
 
   function choose(next: ConversationProfile) {
     profile = next;
@@ -79,14 +101,14 @@
     class:careful={profile === "careful"}
     aria-expanded={open}
     aria-haspopup="dialog"
-    aria-label={`How much Raiker does without asking: ${profileLabel(profile)}`}
+    aria-label={`How much Raiker does without asking: ${chipAria}`}
     title="How much Raiker does without asking, in this conversation"
     {disabled}
     bind:this={trigger}
     onclick={() => (open = !open)}
   >
     <Icon name="shield" size="sm" />
-    <span>{profileLabel(profile)}</span>
+    <span>{chipText}</span>
     <Icon name="chevron-down" size="sm" />
   </button>
 
@@ -108,6 +130,9 @@
               {#if profile === option.id}<Icon name="check" size="sm" />{/if}
             </span>
             <span class="consequence">{option.consequence}</span>
+            {#if option.id === "standard" && postureLabel !== null}
+              <span class="consequence">Your posture: {postureLabel}.</span>
+            {/if}
           </button>
         {/each}
       </div>

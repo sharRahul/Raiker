@@ -13,7 +13,6 @@ The remaining requested work is still open:
 | RU-03 | Restricted-account isolation gaps and the native setup journey; retain refusal until containment is qualified. |
 | RU-05 | Production MXC adapter, resource limits and lifecycle qualification; the probe alone is not the adapter. |
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
-| RU-09 | Timed first useful answer on a clean Windows machine. Linux passed in 6 min 10 s (2026-11-29, [record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-08-and-ru-09-timed-first-run-on-linux)); the clean Windows VM reached Home 25 s after the account (2026-11-28) but had no model to answer. |
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
@@ -179,7 +178,7 @@ only for `git push` is still owed. MXC was initially absent; the later isolated
 SDK 1.1.0 evaluation passed eleven containment observations
 ([record](../architecture/NATIVE_SANDBOX_MIGRATION.md#windows-mxc-evaluation-2026-11-26)).
 A production adapter, resource limits, restart/lifecycle tests and a shipped
-runtime privacy/integrity decision remain. RU-09 still needs a clean-machine timed run. See the
+runtime privacy/integrity decision remain. RU-09's timed runs passed on Linux and Windows (2026-11-29). See the
 [Windows run record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-26-windows-readiness-and-workflow-review).
 
 **Direction, 2026-11-16.** [ADR-0006](../adr/ADR-0006-one-supported-path-per-machine.md)
@@ -2225,5 +2224,5 @@ round; what follows could not be finished in it.
 * **RU-08 — model and disk-and-memory facts on Health.** The model fact is on
   Observability's attention list and the disk and memory checks are under
   *Machine checks*, but neither is a *Set up by first run* line with its page.
-* **RU-09 — the ten-minute first answer.** The steps ship (FIXED-1571); the
-  timed journey to a first useful answer on Windows and Linux is not recorded.
+* **RU-09 — the ten-minute first answer.** Closed 2026-11-29: Linux in
+  6 min 10 s and Windows in 1 min 50 s from the account.

@@ -123,7 +123,7 @@ test("RT-QUI-28 — the profile chip: Careful and Standard, said in consequences
   await signInAsOwner(page, BASE);
   await open(page, "#/new-chat");
   const chip = page.getByRole("button", { name: /^How much Raiker does without asking:/ });
-  await expect(chip).toHaveAttribute("aria-label", /Standard$/, { timeout: 30_000 });
+  await expect(chip).toHaveAttribute("aria-label", /Standard( \(Ask first\))?$/, { timeout: 30_000 });
   await chip.click();
   const menu = page.getByRole("dialog", { name: "How much Raiker does without asking" });
   await expect(menu.getByRole("radio")).toHaveCount(2);

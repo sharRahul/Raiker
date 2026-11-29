@@ -3479,6 +3479,35 @@ connected on the old machine through **Models → An account I have**.
 
 Screenshots of each step were inspected at desktop size.
 
+## Result — 2026-11-29 (RU-09 timed first run on Windows)
+
+Windows 11 Home (build 26300, 4 logical cores, 16 GB, no GPU, no WSL sandbox
+set up). To start from nothing Raiker had made, `main` at `e643d41b` was
+cloned into a new folder (44 s), given its own virtual environment with
+`pip install -e ".[dev]"` (56 s) and `npm --prefix web ci` plus `build` (23 s),
+then served by `raiker-app --workspace <new> --port 8793 --no-browser`. The
+operating system was not new; the 2026-11-28 clean VM measured its Python and
+Node install at 1 min 52 s ([record](#result--2026-11-28-fresh-windows-machine-ru-08-and-ru-09)).
+Driven in a browser at 1440 × 900; the clock started on **Create a User
+Account**. The model was a real hosted one: an Anthropic key in the Model
+step's own secure field, then its workspace ID when Raiker asked.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-RU09-WIN-01 | Create the account | First run on the Hello step; the progress line *Account · Model · This machine · Posture* | Pass, under 5 s (the clean VM took about 20 s) |
+| RT-RU09-WIN-02 | Model: Anthropic key → **Add the workspace ID** → **Choose a model** → *Haiku 5.5* | *Anthropic is connected*; labels read like the other families | Pass; *Fable 5.2*, *Haiku 5.5*, *Sonnet 5.5* (FIXED-1615 holds) |
+| RT-RU09-WIN-03 | This machine: **Set up on this machine** | Facts from the host, each with its page | Pass: *Command sandbox — Needs setup · Set up WSL2*; Backups, Search by meaning and Always-on with **Set up** |
+| RT-RU09-WIN-04 | Voice **Not now** → *Checking your installation* | Every part checked, one real request to the chosen model | Pass: *Request to Haiku 5.5 — Anthropic can reach claude-haiku-5-5*; the runner row reads *not installed* with `python scripts/build_native_runner.py` (FIXED-1614 holds) |
+| RT-RU09-WIN-05 | Posture: **Ask first** → **Continue** | *You're set. What should we do first?*; the answer reads *Ask first* | Pass |
+| RT-RU09-WIN-06 | First useful answer: *Give me three concrete tips for planning a productive week.* | A real answer in Chat, kept as *Getting started* | **Pass: 1 min 50 s from the account** (sent at 1 min 42 s; three numbered tips addressed to the owner by name, with a Haiku 5.5 receipt). With the clone, environment and the clean VM's toolchain install, about 5 min 40 s from nothing |
+| RT-RU09-WIN-07 | The composer's posture chip, right after first run | The word first run used | **Fail, then fixed**: it read *Standard* after the owner chose *Ask first* ([FIXED-1616](../plans/FIXED_ITEMS.md#fixed-1616--the-composer-said-standard-after-the-owner-chose-ask-first)); after the fix it reads **Ask first**, and the menu's Standard entry says *Your posture: Ask first.* |
+| RT-RU09-WIN-08 | `raiker doctor --workspace <same>` | The same *Set up by first run* list as first run | Pass: Model ok (*claude-haiku-5-5 answers.*), Command sandbox FAIL (*Set up WSL2*), Backups and Search by meaning warn, Voice, Updates and Always-on info; *Ready: every mandatory requirement is met.* |
+| RT-RU09-WIN-09 | Screenshots | Hello step, model chosen, This machine, first answer, chip after the fix | Taken and inspected (kept with the run, not committed) |
+
+RU-09's ten-minute bar is met on Windows and Linux. The run also found that
+three web unit tests failed on a Windows machine set to English (India)
+([FIXED-1617](../plans/FIXED_ITEMS.md#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale)).
+
 ## Result — 2026-11-29 (RU-08 and RU-09 timed first run on Linux)
 
 Ubuntu 26.04 (i7-13700K, 15 GB, no GPU), this change on `main` at `febae4ac`,

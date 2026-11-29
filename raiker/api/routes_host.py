@@ -90,7 +90,7 @@ def _payload(request: Request) -> HostView:
     view = control.status(running=True).to_dict()
     if view["pid"] is None:
         view["pid"] = os.getpid()
-    service = registration(control.workspace_root, port=_port(request))
+    service = registration(control.workspace_root, port=_port(request), host_pid=os.getpid())
     view["service"] = service.to_dict()
     # A Startup entry runs once at sign-in; it does not supervise this process.
     # Exiting 75 on Windows would leave the owner with a stopped host.
@@ -214,7 +214,7 @@ async def set_host_service(
     command can never describe different registrations. Per-user and without
     elevation on every platform; loopback only, like Restart.
     """
-    from raiker.app.service import install, service_plan, uninstall  # noqa: PLC0415
+    from raiker.app.service import handover_command, install, service_plan, uninstall  # noqa: PLC0415
 
     _require_loopback(request)
     plan = service_plan(_control(request).workspace_root, port=_port(request))
@@ -229,7 +229,16 @@ async def set_host_service(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={"ok": False, "reason_code": "service_not_accepted", "message": result.message},
         )
-    return serialize_dto(_payload(request))
+    view = _payload(request)
+    service = cast(dict[str, Any], view["service"])
+    handover = handover_command()
+    if body.action == "install" and service["registered"] and not service["owns_host"] and handover:
+        # The unit found this host on its port, joined it and exited, so
+        # nothing would restart this process. Let go of the port and have the
+        # service manager start its own host in its place (RU-13).
+        request.app.state.after_exit = handover
+        _schedule_stop(request, 0)
+    return serialize_dto(view)
 
 
 def _schedule_stop(request: Request, exit_code: int) -> None:

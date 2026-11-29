@@ -149,11 +149,46 @@ def test_restart_records_the_exit_status_the_service_manager_restarts_on(
             label="raiker.service",
             path=str(tmp_path / "raiker.service"),
             note="",
+            owns_host=True,
         ),
     )
     body = client.post("/api/host/restart", headers=_headers(client), json={"confirm": True}).json()
     assert body["ok"] is True and body["restarting"] is True
     assert app.state.exit_code == routes_host.RESTART_EXIT_CODE
+
+
+def test_a_unit_that_does_not_run_this_host_cannot_restart_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """RU-13: a unit registered while this host held the port joined it and exited."""
+    from raiker.api import routes_host
+    from raiker.app.service import ServiceRegistration
+
+    monkeypatch.setattr(routes_host, "registration", lambda *_args, **_kwargs: ServiceRegistration(
+        supported=True, registered=True, mechanism="systemd --user",
+        label="raiker.service", path="raiker.service", note="", owns_host=False,
+    ))
+    assert client.get("/api/host", headers=_headers(client)).json()["restartable"] is False
+
+
+def test_keep_running_hands_a_desktop_started_host_to_systemd(
+    client: TestClient, app: FastAPI, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from raiker.api import routes_host
+    from raiker.app import service
+    from raiker.app.service import ServiceActionResult, ServiceRegistration
+
+    monkeypatch.setattr(service, "install", lambda _plan: ServiceActionResult(True, None, [], [], "Registered."))
+    monkeypatch.setattr(service, "handover_command", lambda: ["systemctl", "--user", "start", "raiker.service"])
+    monkeypatch.setattr(routes_host, "_schedule_stop", lambda request, code: setattr(request.app.state, "exit_code", code))
+    monkeypatch.setattr(routes_host, "registration", lambda *_args, **_kwargs: ServiceRegistration(
+        supported=True, registered=True, mechanism="systemd --user",
+        label="raiker.service", path="raiker.service", note="", owns_host=False,
+    ))
+    body = client.post("/api/host/service", headers=_headers(client), json={"action": "install"}).json()
+    assert body["service"]["owns_host"] is False
+    assert app.state.after_exit == ["systemctl", "--user", "start", "raiker.service"]
+    assert app.state.exit_code == 0
 
 
 def test_windows_startup_registration_cannot_restart_the_running_host(

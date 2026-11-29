@@ -1,5 +1,31 @@
 # Fixed items
 
+## FIXED-1625 — On Linux, Keep Raiker running stopped at sign-out and supervised nothing
+
+**Severity: High. Area: Host lifecycle (RU-13). Status: Fixed 2026-11-29.**
+On Linux **Keep Raiker running** wrote and enabled a `systemd --user` unit but
+left lingering off, so the host stopped at sign-out and a reboot nobody signed
+in to never started it. Worse, the unit's own host found the panel's host
+already on the port, joined it and exited 0. The panel then read *Yes —
+systemd --user* and offered **Restart**, but systemd ran nothing: a host killed
+on this machine stayed down with the unit inactive. Now registering turns
+lingering on for the owner's own account (`loginctl enable-linger`, no
+elevation) and records that it did, so **Stop keeping Raiker running** turns it
+off only if Raiker turned it on. The registration reports whether the service
+manager runs the answering host (`owns_host`, from the unit's main PID) and
+whether it keeps running while signed out (`runs_signed_out`). **Restart** is
+offered only when it does. After registering, a host started from the
+desktop lets go of its port and asks systemd to start the unit in its place;
+the panel says *Handing Raiker over to systemd --user* and reconnects. Removal
+uses `systemctl --user disable` without `--now`, so the host answering the
+request is not stopped under it.
+Evidence: `tests/test_app_lifecycle.py` (*lingering on and off only if it
+turned it on*, *leaves lingering the owner already had*), `tests/test_api_host.py`
+(*a unit that does not run this host cannot restart it*, *hands a
+desktop-started host to systemd*), `HostControl.test.ts`; live on this Linux
+machine (Ubuntu 26.04), RT-HOST-KEEP-L01..L04 in the
+[record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-13-on-linux).
+
 ## FIXED-1624 — MXC could be measured but no command could run in it
 
 **Severity: High. Area: Native sandbox (RU-05). Status: Fixed 2026-11-29.**
@@ -3045,6 +3071,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1625](#fixed-1625--on-linux-keep-raiker-running-stopped-at-sign-out-and-supervised-nothing) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1624](#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it) | High | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1623](#fixed-1623--a-push-to-github-was-refused-until-the-owner-allow-listed-githubcom) | Medium | Build / git (RU-07) | Fixed 2026-11-29 |
 | [FIXED-1622](#fixed-1622--build-said-no-repository-while-git-worked-in-the-projects-folder) | Low | Build / Quiet UI | Fixed 2026-11-29 |

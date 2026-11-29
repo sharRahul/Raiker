@@ -134,10 +134,19 @@ On Windows the task runs Raiker under a small supervisor: **Restart** starts it
 again at once, and a crash restarts it after a short pause (after five crashes
 in ten minutes it stops trying). Inspect it with `schtasks /query /tn "Raiker
 host"`. An older Startup-folder entry is removed when the task is installed.
-The task, like Linux's user service without lingering, runs while you are
-signed in; macOS's LaunchAgent runs while signed in.
-Full always-on setup and logout/reboot qualification remain in
-[RU-13](../plans/READY_TO_USE_PLAN.md#e-always-on-and-a-pause-that-really-pauses).
+The task runs while you are signed in and starts again at the next sign-in;
+macOS's LaunchAgent runs while signed in.
+
+On Linux, registering also turns on *lingering* for your account
+(`loginctl enable-linger`), so the host keeps running while you are signed out
+and starts at boot before anyone signs in; the Host panel then reads *Yes —
+systemd --user, and keeps running while you are signed out*. systemd restarts
+the host after **Restart** or a crash. If Raiker was already running when you
+chose **Keep Raiker running**, it hands itself over to systemd and the page
+reconnects a few seconds later. **Stop keeping Raiker running** leaves the
+current host running until you quit it, and turns lingering off again only if
+registering was what turned it on. Inspect it with
+`systemctl --user status raiker.service` and `journalctl --user -u raiker.service`.
 
 The registration points to the current Raiker executable and workspace. If you
 move or delete the source checkout, virtual environment, or workspace later,

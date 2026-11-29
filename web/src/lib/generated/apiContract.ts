@@ -6354,6 +6354,8 @@ export type ServiceRegistration = {
   label: string;
   path: string | null;
   note: string;
+  runs_signed_out: boolean;
+  owns_host: boolean;
 };
 
 export type SessionArchived = {

@@ -22,6 +22,7 @@ is not configurable at all.
 
 from __future__ import annotations
 
+import os
 import sys
 from typing import Any, cast
 
@@ -112,7 +113,7 @@ def _restartable(request: Request) -> bool:
     from raiker.app.service import registration
 
     try:
-        return registration(_ws(request), port=_local_port(request)).can_restart
+        return registration(_ws(request), port=_local_port(request), host_pid=os.getpid()).can_restart
     except Exception:  # noqa: BLE001 - unknown means "restart it yourself"
         return False
 

@@ -3571,6 +3571,22 @@ selector retries; a person would be faster.
 RU-09's ten-minute bar is met on Linux. A timed answer on a clean Windows machine
 remains (the 2026-11-28 VM had no model).
 
+## Result — 2026-11-29 (RU-13 on Linux)
+
+On the owner's Linux machine (Ubuntu 26.04 in VirtualBox, 6 CPUs, 15 GB, no
+GPU) from a source checkout, a host started with `raiker-app --no-browser
+--workspace ~/raiker-ru13-ws --port 8798` (the workspace is under home because
+the unit has `PrivateTmp=true`). Spec: `web/e2e/ru-13-keep-running-live.spec.ts`.
+Routines used local Ollama `llama3:latest` (8B, CPU); no API key was typed.
+Lingering was off and no unit was registered at the start.
+
+| Case | Check | Result |
+|---|---|---|
+| RT-HOST-KEEP-L01 | **Keep Raiker running** turns lingering on (`loginctl show-user` → `Linger=yes`, no password asked), enables `raiker.service`, and the desktop-started host hands over: it exits 0 and systemd's own host answers on 8798 (`MainPID` 18550, `ss` shows it on the port); the panel then reads *Yes — systemd --user, and keeps running while you are signed out* with **Restart** enabled | ✅ after FIXED-1625. First attempt: the unit joined the running host and exited 0 (*inactive (dead)*) while the panel offered Restart; `kill -9` on that host left nothing on the port after 20 s |
+| RT-HOST-KEEP-L02 | A routine due three minutes later, with every Raiker page closed, completes: *completed*, *delivered*, *routine ran.*, *Background task finished* notification | ✅ (7.1 min run; the spec now runs the exact-model check first, since a fresh workspace refuses `model_not_checked`) |
+| RT-HOST-KEEP-L03 | `kill -9` on the unit's host: systemd brings it back in 7 s with a new PID; **Restart** (`POST /api/host/restart`): exit 75 and a new host 6 s later (19387 → 19634) | ✅ |
+| RT-HOST-KEEP-L04 | **Sign-out** (owner at the machine): session removed 19:16:43, back 19:29:04. The host ran through it unchanged (PID 19634, no restarts). The scheduler started the due routines while nobody was signed in (the first model request reached Ollama at 19:19:18); a routine due 19:20:06 completed and was delivered at 19:32:34 (*Survived sign-out.*). **Reboot:** a routine due 19:41:35 ran before the shutdown at 19:43:32 (delivered 19:42:54). After boot at 20:08:49 the user manager started for lingering at 20:09:23, before auto-login began (20:09:28), and started the host at 20:09:30; a routine due 20:20:41 completed and was delivered at 20:27:40 (*Ran after reboot.*) | ✅ host survives both. Found: the first `llama3` request after a cold load timed out (9 min 40 s while signed out, 2 min 10 s after boot) and the retry succeeded, so both routines were delivered 7–12 min late; the tray thread died at sign-out (logged) |
+
 ## Result — 2026-11-29 (RU-14 live goal-step pause on Linux)
 
 Ubuntu (VirtualBox VM), `main` at `39ecebc0` plus this change, served by

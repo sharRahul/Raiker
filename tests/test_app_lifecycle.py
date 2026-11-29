@@ -233,6 +233,58 @@ def test_linux_registers_a_user_unit_that_restarts_on_the_restart_status(tmp_pat
     assert plan.activate[-1] == ["systemctl", "--user", "enable", "--now", UNIT_NAME]
 
 
+def test_linux_registration_turns_lingering_on_and_off_only_if_it_turned_it_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """RU-13: without lingering the host stops at sign-out and a routine never runs."""
+    from raiker.app import service as service_module
+    from raiker.app.service import _linux_plan
+
+    command = ["raiker-app", "--no-browser", "--workspace", "w", "--port", "1"]
+    commands: list[list[str]] = []
+
+    def fake_run_all(planned: list[list[str]]) -> tuple[list[str], list[str]]:
+        commands.extend(planned)
+        return [" ".join(c) for c in planned], []
+
+    monkeypatch.setattr(service_module, "run_all", fake_run_all)
+    monkeypatch.setattr(service_module, "linger_enabled", lambda: False)
+    plan = _linux_plan(tmp_path, command, tmp_path, real_home=True)
+    assert plan.activate[0] == ["loginctl", "enable-linger"]
+    assert "Lingering is off" in plan.note
+    assert install(plan).ok
+    assert plan.linger_marker is not None and plan.linger_marker.is_file()
+
+    # Lingering is on now, and Raiker turned it on: removal turns it off again.
+    monkeypatch.setattr(service_module, "linger_enabled", lambda: True)
+    removal = _linux_plan(tmp_path, command, tmp_path, real_home=True)
+    assert removal.deactivate[-1] == ["loginctl", "disable-linger"]
+    assert uninstall(removal).ok
+    assert not plan.linger_marker.exists()
+    assert ["loginctl", "disable-linger"] in commands
+
+
+def test_linux_registration_leaves_lingering_the_owner_already_had(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from raiker.app import service as service_module
+    from raiker.app.service import _linux_plan
+
+    monkeypatch.setattr(service_module, "run_all", lambda planned: ([" ".join(c) for c in planned], []))
+    monkeypatch.setattr(service_module, "linger_enabled", lambda: True)
+    plan = _linux_plan(tmp_path, ["raiker-app"], tmp_path, real_home=True)
+    assert all(step[0] != "loginctl" for step in plan.activate + plan.deactivate)
+    assert "keeps running while you are signed out" in plan.note
+    assert install(plan).ok and uninstall(plan).ok
+    assert plan.linger_marker is not None and not plan.linger_marker.exists()
+
+
+def test_another_home_never_changes_the_owners_lingering(tmp_path: Path) -> None:
+    plan = service_plan(tmp_path, port=9000, os_name="linux", home=tmp_path / "home")
+    assert all(step[0] != "loginctl" for step in plan.activate + plan.deactivate)
+    assert not plan.enables_linger
+
+
 def test_windows_registers_a_supervised_per_user_logon_task(tmp_path: Path) -> None:
     plan = service_plan(tmp_path, port=8765, os_name="windows", home=tmp_path / "home")
     assert plan.path is not None and plan.path.name == "raiker-host-task.xml"
@@ -315,7 +367,7 @@ def test_registration_distinguishes_startup_from_restart(
 ) -> None:
     from raiker.app.service import ServiceRegistration
 
-    state = ServiceRegistration(True, registered, mechanism, "Raiker", None, "")
+    state = ServiceRegistration(True, registered, mechanism, "Raiker", None, "", owns_host=registered)
     assert state.can_restart is expected
 
 

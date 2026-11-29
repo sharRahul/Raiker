@@ -77,6 +77,11 @@ class ServicePlan:
     # False where the definition does nothing until the manager accepts it
     # (Windows: a task XML schtasks refused starts nothing at sign-in).
     file_is_registration: bool = True
+    # Linux: the file that records "registering turned lingering on", written
+    # when ``enables_linger`` activation succeeds, so removing the registration
+    # turns off only what Raiker turned on.
+    linger_marker: Path | None = None
+    enables_linger: bool = False
 
     def described_activation(self) -> str:
         """The activation commands as the owner would type them."""
@@ -93,11 +98,19 @@ class ServiceRegistration(View):
     label: str
     path: str | None
     note: str
+    # Whether the registered host keeps running while the owner is signed out
+    # (Linux with lingering). Elsewhere it comes back at the next sign-in.
+    runs_signed_out: bool = False
+    # Whether the service manager runs the host that answered. A unit
+    # registered while a desktop-started host held the port joins that host and
+    # exits, leaving nobody to restart it (RU-13). Equal to ``registered`` where
+    # this cannot be told (another platform, or asked from outside the host).
+    owns_host: bool = False
 
     @property
     def can_restart(self) -> bool:
         """Whether this registration's manager restarts an exit with status 75."""
-        return self.registered and self.mechanism in {
+        return self.registered and self.owns_host and self.mechanism in {
             "systemd --user", "launchd LaunchAgent (per-user)", WINDOWS_MECHANISM,
         }
 
@@ -146,7 +159,7 @@ def service_plan(
     if name == "macos":
         return _macos_plan(root, command)
     if name == "linux":
-        return _linux_plan(root, command, target)
+        return _linux_plan(root, command, target, real_home=home is None)
     if name == "windows":
         return _windows_plan(root, command, real_home=home is None)
     return ServicePlan(
@@ -216,8 +229,57 @@ def _macos_plan(home: Path, command: list[str]) -> ServicePlan:
     )
 
 
-def _linux_plan(home: Path, command: list[str], workspace: Path) -> ServicePlan:
+def linger_enabled() -> bool:
+    """Whether systemd keeps this user's services running while signed out."""
+    user = os.environ.get("USER") or os.environ.get("LOGNAME") or ""
+    if not user or shutil.which("loginctl") is None:
+        return False
+    try:
+        result = subprocess.run(  # noqa: S603
+            ["loginctl", "show-user", user, "--property=Linger", "--value"],  # noqa: S607
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == "yes"
+
+
+def systemd_runs(pid: int) -> bool:
+    """Whether ``pid`` is the main process of the ``systemd --user`` unit."""
+    if shutil.which("systemctl") is None:
+        return False
+    try:
+        result = subprocess.run(  # noqa: S603
+            ["systemctl", "--user", "show", UNIT_NAME, "--property=MainPID", "--value"],  # noqa: S607
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return result.returncode == 0 and result.stdout.strip() == str(pid)
+
+
+def handover_command(os_name: str | None = None) -> list[str] | None:
+    """What starts the registered host once this one has let go of its port.
+
+    Linux only: there the registered unit joined the running host and exited,
+    so the running host quits and asks systemd to start the unit (RU-13).
+    """
+    return ["systemctl", "--user", "start", UNIT_NAME] if (os_name or detect_os()) == "linux" else None
+
+
+def _linux_plan(home: Path, command: list[str], workspace: Path, *, real_home: bool = False) -> ServicePlan:
+    """A ``systemd --user`` unit, with lingering so it outlives a sign-out (RU-13).
+
+    Without lingering the user's manager, and the host with it, stops at
+    sign-out and starts again only at the next sign-in, so a routine due while
+    signed out (or after a reboot nobody signed in to) never runs. Registering
+    therefore turns lingering on for the owner's own account, which logind
+    allows without elevation, and removing the registration turns it off again
+    only if registering was what turned it on.
+    """
     path = home / ".config" / "systemd" / "user" / UNIT_NAME
+    marker = home / ".config" / "raiker" / "linger-enabled-by-raiker"
+    lingering = real_home and linger_enabled()
     contents = f"""[Unit]
 Description=Raiker governed agent host
 Documentation=https://github.com/sharRahul/Raiker
@@ -248,17 +310,27 @@ WantedBy=default.target
         path=path,
         contents=contents,
         activate=[
+            *([["loginctl", "enable-linger"]] if real_home and not lingering else []),
             ["systemctl", "--user", "daemon-reload"],
             ["systemctl", "--user", "enable", "--now", UNIT_NAME],
         ],
+        # `disable`, not `disable --now`: the host answering **Stop keeping
+        # Raiker running** may be the unit's own, and stopping it would cut
+        # the owner's request off. It keeps running until they quit it.
         deactivate=[
-            ["systemctl", "--user", "disable", "--now", UNIT_NAME],
+            ["systemctl", "--user", "disable", UNIT_NAME],
             ["systemctl", "--user", "daemon-reload"],
+            *([["loginctl", "disable-linger"]] if real_home and marker.is_file() else []),
         ],
         note=(
-            "A --user unit runs as you and stops when you sign out unless "
-            "lingering is enabled (`loginctl enable-linger`)."
+            "A --user unit that runs as you; with lingering on it keeps running "
+            "while you are signed out and starts at boot."
+            if lingering
+            else "A --user unit that runs as you. Lingering is off, so it stops "
+            "when you sign out and starts again when you sign in."
         ),
+        linger_marker=marker if real_home else None,
+        enables_linger=real_home and not lingering,
     )
 
 
@@ -371,8 +443,13 @@ def registration(
     port: int,
     os_name: str | None = None,
     home: Path | None = None,
+    host_pid: int | None = None,
 ) -> ServiceRegistration:
-    """Whether the background host is currently registered on this platform."""
+    """Whether the background host is currently registered on this platform.
+
+    ``host_pid`` is the answering host's own process, passed by the host; on
+    Linux it is checked against the unit's main process.
+    """
     plan = service_plan(workspace, port=port, os_name=os_name, home=home)
     # One per-user definition is shared by all workspaces. Its existence alone
     # cannot say which workspace or port it starts. Fail closed on unreadable
@@ -389,6 +466,7 @@ def registration(
         # The file is only the definition; the task must exist for it to run.
         _ran, failed = run_all([["schtasks", "/query", "/tn", plan.label]])
         registered = not failed
+    name = os_name or detect_os()
     return ServiceRegistration(
         supported=plan.supported,
         registered=registered,
@@ -396,6 +474,10 @@ def registration(
         label=plan.label,
         path=str(plan.path) if plan.path is not None else None,
         note=plan.note,
+        runs_signed_out=registered and name == "linux" and home is None and linger_enabled(),
+        owns_host=registered and (
+            host_pid is None or name != "linux" or home is not None or systemd_runs(host_pid)
+        ),
     )
 
 
@@ -435,6 +517,9 @@ def install(plan: ServicePlan, *, activate: bool = True) -> ServiceActionResult:
         # second, unsupervised host at sign-in.
         for old in plan.legacy:
             old.unlink(missing_ok=True)
+        if plan.enables_linger and plan.linger_marker is not None:
+            plan.linger_marker.parent.mkdir(parents=True, exist_ok=True)
+            plan.linger_marker.write_text("Raiker's registration turned lingering on.\n", encoding="utf-8")
     message = (
         f"Registered with {plan.mechanism}."
         if not failed
@@ -455,6 +540,8 @@ def uninstall(plan: ServicePlan) -> ServiceActionResult:
     plan.path.unlink(missing_ok=True)
     for old in plan.legacy:
         old.unlink(missing_ok=True)
+    if plan.linger_marker is not None and "loginctl disable-linger" in ran:
+        plan.linger_marker.unlink(missing_ok=True)
     message = (
         f"Removed the {plan.mechanism} registration."
         if existed

@@ -135,9 +135,11 @@
     try {
       host = await api.setHostService(action);
       notice =
-        action === "install"
-          ? "Raiker now starts when you sign in and starts again after Restart or a crash."
-          : "Raiker no longer starts on its own.";
+        action === "install" && host.service.registered && !host.service.owns_host
+          ? `Handing Raiker over to ${host.service.mechanism}. This tab will reconnect once the host is back.`
+          : action === "install"
+            ? "Raiker now starts when you sign in and starts again after Restart or a crash."
+            : "Raiker no longer starts on its own. It keeps running until you quit it.";
     } catch (error) {
       notice = error instanceof ApiError ? error.message : "That did not work. Nothing was changed.";
     } finally {
@@ -229,7 +231,7 @@
           <dt>Starts on its own</dt>
           <dd data-testid="host-service">
             {host.service.registered
-              ? `Yes — ${host.service.mechanism}`
+              ? `Yes — ${host.service.mechanism}${host.service.runs_signed_out ? ", and keeps running while you are signed out" : ""}`
               : host.service.supported
                 ? "No — Raiker stops when you quit it or sign out."
                 : host.service.note}

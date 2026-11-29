@@ -21,7 +21,7 @@ const HOST = {
   paused_since: null,
   paused_reason: null,
   waiting: [],
-  service: { supported: true, registered: false, mechanism: "systemd --user", label: "", path: null, note: "" },
+  service: { supported: true, registered: false, mechanism: "systemd --user", label: "", path: null, note: "", runs_signed_out: false, owns_host: false },
   restartable: false,
   access: { state: "disabled", mode: "local", address: null },
 };
@@ -76,7 +76,7 @@ describe("HostControl keep running (RU-13)", () => {
       "GET /api/host/update": update(),
       "POST /api/host/service": {
         ...HOST,
-        service: { ...HOST.service, registered: true, mechanism: "Windows logon task (supervised)" },
+        service: { ...HOST.service, registered: true, owns_host: true, mechanism: "Windows logon task (supervised)" },
         restartable: true,
       },
     });
@@ -89,6 +89,36 @@ describe("HostControl keep running (RU-13)", () => {
     expect(screen.getByRole("button", { name: "Stop keeping Raiker running" })).toBeTruthy();
     const call = fetch.mock.calls.find((args: unknown[]) => String(args[0]).includes("/api/host/service"));
     expect(JSON.parse(String((call?.[1] as RequestInit | undefined)?.body))).toEqual({ action: "install" });
+  });
+});
+
+describe("HostControl keep running on Linux (RU-13)", () => {
+  it("says a lingering systemd host keeps running while the owner is signed out", async () => {
+    await open({
+      "GET /api/host/update": update(),
+      "GET /api/host": {
+        ...HOST,
+        service: { ...HOST.service, registered: true, runs_signed_out: true, owns_host: true },
+        restartable: true,
+      },
+    });
+    expect((await screen.findByTestId("host-service")).textContent).toContain(
+      "Yes — systemd --user, and keeps running while you are signed out",
+    );
+  });
+});
+
+describe("HostControl hands a desktop-started host to systemd (RU-13)", () => {
+  it("says the tab will reconnect while the unit takes over", async () => {
+    stubFetch({
+      "GET /api/host": HOST,
+      "GET /api/host/update": update(),
+      "POST /api/host/service": { ...HOST, service: { ...HOST.service, registered: true, owns_host: false } },
+    });
+    render(HostControl);
+    await fireEvent.click(await screen.findByRole("button", { name: /host/i }));
+    await fireEvent.click(await screen.findByRole("button", { name: "Keep Raiker running" }));
+    expect(await screen.findByText(/Handing Raiker over to systemd --user/)).toBeTruthy();
   });
 });
 

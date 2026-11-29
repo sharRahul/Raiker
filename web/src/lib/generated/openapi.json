@@ -32771,6 +32771,11 @@
             "title": "Note",
             "type": "string"
           },
+          "owns_host": {
+            "default": false,
+            "title": "Owns Host",
+            "type": "boolean"
+          },
           "path": {
             "anyOf": [
               {
@@ -32784,6 +32789,11 @@
           },
           "registered": {
             "title": "Registered",
+            "type": "boolean"
+          },
+          "runs_signed_out": {
+            "default": false,
+            "title": "Runs Signed Out",
             "type": "boolean"
           },
           "supported": {

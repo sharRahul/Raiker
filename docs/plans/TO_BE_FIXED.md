@@ -13,7 +13,6 @@ The remaining requested work is still open:
 | RU-03 | Restricted-account isolation gaps and the native setup journey; retain refusal until containment is qualified. |
 | RU-05 | Production MXC adapter, resource limits and lifecycle qualification; the probe alone is not the adapter. |
 | RU-07 | Full repository, Apply and push journey with only the intended push approval. |
-| RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
 ## RU-07 Build journey on Windows — found 2026-11-29
@@ -56,6 +55,19 @@ The remaining requested work is still open:
   (after a reboot it started by itself). Raiker should wait for and retry a
   local runtime at a routine's due time, or say so in the Host panel, rather
   than refuse the run.
+
+- **A local-model routine's first request after a cold load times out.** On
+  the Linux machine (CPU, `llama3` 8B) the first request after Ollama loaded
+  the model failed with `provider_timeout` (once after 9 min 40 s while the
+  owner was signed out, once after 2 min 10 s after boot); the retry
+  succeeded, so the routines were delivered 7–12 min after they were due.
+  Warm the model before a routine's due time, or give its first request a
+  load allowance, and say in the run when it is late.
+- **The tray icon does not come back after a Linux sign-out.** The host
+  under `systemd --user` keeps running, but its tray thread dies with the
+  display (`Xlib ConnectionClosedError`, logged once) and is not restarted
+  at the next sign-in. A host run by the service manager should start its
+  tray per graphical session, or leave the tray to the desktop entry.
 
 ## Windows PC without virtualization — open RU run (2026-11-29)
 

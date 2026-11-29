@@ -86,4 +86,13 @@ def start_host(
     # manager is configured to restart on, rather than a clean exit it would
     # (correctly) leave stopped.
     exit_code = getattr(app.state, "exit_code", 0)
+    # Set by **Keep Raiker running** on Linux: the port is free now, so the
+    # service manager's own host can take this one's place (RU-13).
+    after_exit = getattr(app.state, "after_exit", None)
+    if isinstance(after_exit, list) and after_exit:
+        from raiker.app.service import run_all  # noqa: PLC0415
+
+        _ran, failed = run_all([[str(part) for part in after_exit]])
+        if failed:
+            print(f"{log_prefix} Could not hand over to the service manager: {'; '.join(failed)}")
     return int(exit_code) if isinstance(exit_code, int) else 0

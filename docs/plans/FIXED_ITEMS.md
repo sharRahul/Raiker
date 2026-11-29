@@ -1,5 +1,25 @@
 # Fixed items
 
+## FIXED-1620 — MXC could only be measured by a Node script outside Raiker, with Microsoft's telemetry on
+
+**Severity: Medium. Area: Native sandbox (RU-05). Status: Fixed 2026-11-29.**
+The 2026-11-26 MXC result came from `scripts/probe_mxc.mjs` and the Node SDK,
+which sends Microsoft Required diagnostic data that no setting turns off, so
+Raiker had no way to measure MXC itself and no way to ship it without that
+telemetry. Raiker's runner now links `mxc-sdk` 1.1.0 (pinned, Windows only),
+built with telemetry routing forced off in `native/.cargo/config.toml` for
+every profile, and offers `--probe --boundary mxc`, which runs the same eleven
+observations with a selftest-only `raiker-selftest.exe` as the contained child
+(the runner's own DLLs cannot initialise in a container, `0xC0000142`).
+**Settings → Advanced → Runtime** shows *Windows process isolation (MXC)* with
+**Check this PC** (`POST /api/command-sandbox/mxc/probe`), each observation as
+passed, failed or could not tell; commands do not use MXC yet. Evidence:
+`mxc_windows.rs` unit tests (including one that fails if routing is turned
+back on), `tests/test_mxc_probe.py`, `CommandSandbox.test.ts` (*checks MXC on
+this PC…*), the contract case for the route, and live RT-MXC-01 on the Windows
+test PC: every observation enforced
+([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-29-ru-05-mxc-and-ru-07-sandbox-journey-on-windows)).
+
 ## FIXED-1619 — Windows could not keep Raiker running or restart it, and setup needed a terminal
 
 **Severity: High. Area: Host lifecycle (RU-13). Status: Fixed 2026-11-29.**
@@ -2949,6 +2969,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1620](#fixed-1620--mxc-could-only-be-measured-by-a-node-script-outside-raiker-with-microsofts-telemetry-on) | Medium | Native sandbox (RU-05) | Fixed 2026-11-29 |
 | [FIXED-1619](#fixed-1619--windows-could-not-keep-raiker-running-or-restart-it-and-setup-needed-a-terminal) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1618](#fixed-1618--a-paused-goals-running-step-still-read-working) | Low | Goals / Quiet UI | Fixed 2026-11-29 |
 | [FIXED-1617](#fixed-1617--web-unit-tests-failed-on-a-windows-machine-outside-the-us-locale) | Low | Tests / Windows | Fixed 2026-11-29 |

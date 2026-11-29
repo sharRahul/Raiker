@@ -191,6 +191,19 @@ class TaskWorkspaceDiscarded(TypedDict):
     workspace_id: str
 
 
+class MxcProbeView(TypedDict):
+    """RU-05 — the last measurement of Microsoft's MXC ProcessContainer here."""
+
+    available: bool
+    reason_code: str | None
+    #: observation name -> "enforced" | "unenforced" | "indeterminate"
+    observations: dict[str, str]
+    sdk_version: str | None
+    #: False: Raiker's runner is built with MXC's telemetry routing off.
+    telemetry_routed: bool | None
+    checked_at: str
+
+
 class CommandSandboxView(TypedDict):
     """Which boundary sandboxed commands use, and whether WSL2 is ready."""
 
@@ -213,6 +226,8 @@ class CommandSandboxView(TypedDict):
     native_install_command: str | None
     #: True only when the native probe measures every mandatory observation.
     enforced: NotRequired[bool]
+    #: RU-05 — Windows: the last MXC measurement, or None if never measured.
+    mxc: NotRequired[MxcProbeView | None]
 
 
 class CommandEgressView(TypedDict):

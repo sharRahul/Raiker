@@ -1426,6 +1426,7 @@ export type CommandSandboxView = {
   native_ready: boolean | null;
   native_install_command: string | null;
   enforced?: boolean;
+  mxc?: MxcProbeView | null;
 };
 
 export type CommandStopRequested = {
@@ -4901,6 +4902,16 @@ export type MoveStatusView = {
   max_bytes: number;
 };
 
+/** RU-05 — the last measurement of Microsoft's MXC ProcessContainer here. */
+export type MxcProbeView = {
+  available: boolean;
+  reason_code: string | null;
+  observations: Record<string, string>;
+  sdk_version: string | null;
+  telemetry_routed: boolean | null;
+  checked_at: string;
+};
+
 export type NativeUsageMetricView = {
   unit: string;
   used: string;
@@ -7968,6 +7979,8 @@ export const contract = {
     request<CommandSandboxView>("/api/command-sandbox"),
   putCommandSandbox: (body: CommandSandboxRequest) =>
     call<CommandSandboxView>("PUT", "/api/command-sandbox", { body }),
+  probeCommandSandboxMxc: () =>
+    call<CommandSandboxView>("POST", "/api/command-sandbox/mxc/probe"),
   removeCommandSandboxWsl: () =>
     call<CommandSandboxView>("POST", "/api/command-sandbox/wsl/remove"),
   setupCommandSandboxWsl: (body: WslSetupRequest) =>

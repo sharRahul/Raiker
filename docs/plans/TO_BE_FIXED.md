@@ -16,7 +16,23 @@ The remaining requested work is still open:
 | RU-13 | Startup correctness is repaired in FIXED-1593; a supervised Windows host, in-app setup, Linux lingering, delivery with the window closed and logout/reboot evidence remain. A definition matching the current host is not proof that its service manager owns the answering process; qualify that handoff too. On the clean Windows VM (2026-11-28) the per-user startup reads *not registered*; the logout and reboot proof needs a run that can restart the machine. |
 | RU-17 | Portable encrypted export/import, exclusion of provider credentials and first-run restoration. Existing local recovery is not portable migration. |
 
+## RU-07 Build journey on Windows — found 2026-11-29
+
+- **A project's own folder is not a repository to Build's git tools.** Git
+  tools run in the repository picked with Build's repository control, confined
+  to Raiker's workspace, and otherwise in the workspace itself. A project
+  created under `~/Raiker Projects` (RU-21) whose folder is a git repository
+  therefore answers `git_status` with `tool_failed` and `git_push` with
+  `not_a_git_repository`, before any approval. Extending git's reach to an
+  attached project folder outside the workspace is a security decision for the
+  owner; until then connect a repository inside the workspace.
+
 ## Windows PC without virtualization — open RU run (2026-11-29)
+
+**Resolved later the same day:** WSL2 now starts on this PC (Ubuntu 24.04,
+kernel 6.6), Raiker's distribution probes as `wsl_bubblewrap` with every
+observation enforced, and the RU-07 and RU-13 runs below used it. The record
+is kept for the earlier run.
 
 The development PC used for this run has WSL but no distribution, and
 `wsl --install -d Ubuntu` fails with `HCS_E_HYPERV_NOT_INSTALLED`: Hyper-V

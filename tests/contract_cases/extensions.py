@@ -295,6 +295,18 @@ def _wsl_stand_in(monkeypatch: Any) -> None:
     monkeypatch.setattr(NativeSandboxDriver, "reset_wsl", lambda self: (True, ""))
 
 
+def _mxc_stand_in(monkeypatch: Any) -> None:
+    """The MXC probe runs only on Windows; this case checks the answer's shape."""
+    from raiker.execution.commands.backends.native import NativeSandboxDriver  # noqa: PLC0415
+
+    measured = {
+        "available": True, "reason_code": None, "observations": {"relay": "enforced"},
+        "sdk_version": "1.1.0", "telemetry_routed": False, "checked_at": "2026-11-29T00:00:00Z",
+    }
+    monkeypatch.setattr(NativeSandboxDriver, "probe_mxc", lambda self: measured)
+    monkeypatch.setattr(NativeSandboxDriver, "last_mxc_probe", lambda self: measured)
+
+
 def _mcp_offer(ws: Path, _client: TestClient, _h: dict[str, str]) -> Call:
     """An installed plugin that offers one MCP server."""
     from raiker.plugins.contributions import PLUGIN_HOOKS_DIR, PLUGIN_MCP_FILE
@@ -817,6 +829,9 @@ CASES: Cases = {
     ("POST", "/api/command-sandbox/wsl/setup"): patched(
         plain("/api/command-sandbox/wsl/setup", {"rootfs_path": "C:\\Temp\\ubuntu-base.tar.gz"}),
         _wsl_stand_in,
+    ),
+    ("POST", "/api/command-sandbox/mxc/probe"): patched(
+        plain("/api/command-sandbox/mxc/probe", {}), _mxc_stand_in
     ),
     ("POST", "/api/command-sandbox/wsl/remove"): patched(
         plain("/api/command-sandbox/wsl/remove", {}), _wsl_stand_in

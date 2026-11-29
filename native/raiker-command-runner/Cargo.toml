@@ -8,6 +8,8 @@ license.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+# RU-05 — pinned; telemetry routing is forced off in native/.cargo/config.toml.
+mxc-sdk = { version = "=1.1.0", default-features = false }
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_NetworkManagement_NetManagement",

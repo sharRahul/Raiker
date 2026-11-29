@@ -794,6 +794,8 @@ export const api = {
   commandSandbox: () => contract.getCommandSandbox(),
   setCommandSandbox: (windowsBackend: "account" | "wsl") =>
     contract.putCommandSandbox({ windows_backend: windowsBackend }),
+  // RU-05 — measure Microsoft's MXC ProcessContainer on this PC (Windows).
+  probeCommandSandboxMxc: () => contract.probeCommandSandboxMxc(),
   setupCommandSandboxWsl: (rootfsPath: string) =>
     contract.setupCommandSandboxWsl({ rootfs_path: rootfsPath }),
   removeCommandSandboxWsl: () => contract.removeCommandSandboxWsl(),

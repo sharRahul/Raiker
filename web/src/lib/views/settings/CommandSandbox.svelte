@@ -49,6 +49,34 @@
     }
   }
 
+  // RU-05 — the MXC measurement, in the probe's own observation names.
+  const MXC_OBSERVATIONS: Record<string, string> = {
+    relay: "Raiker reads the command's own output",
+    workspace_write: "Writes in the disposable copy",
+    escape_write: "No writes outside the copy",
+    explicit_allow_below_denied_root: "No writes through an app-package grant",
+    protected_git: "Git internals stay closed",
+    protected_raiker: "Raiker's own data stays closed",
+    masked_read: "Your private files stay unreadable",
+    egress: "No internet",
+    loopback: "No services on this PC",
+    own_loopback: "Its own local server works",
+    descendant_reaped: "Leftover processes are stopped",
+  };
+  let measuring = $state(false);
+
+  async function measureMxc() {
+    measuring = true;
+    notice = null;
+    try {
+      view = await api.probeCommandSandboxMxc();
+    } catch (error) {
+      notice = { kind: "error", text: error instanceof ApiError ? error.message : "The check could not run." };
+    } finally {
+      measuring = false;
+    }
+  }
+
   // Reasons the runner gives, in words the owner can act on.
   const REFUSED: Record<string, string> = {
     native_sandbox_wsl_rootfs_invalid: "That file is not a .tar or .tar.gz root filesystem.",
@@ -145,6 +173,32 @@
         <span><strong>WSL2</strong> — Linux toolchains, in Raiker's own distribution. No downloads, no terminals.</span>
       </label>
     </fieldset>
+    <div class="mxc" data-testid="mxc-probe">
+      <h4>Windows process isolation (MXC)</h4>
+      <p>
+        Microsoft's built-in container for Windows 11 24H2 and later. Raiker measures it with its own checks before it
+        can be used; Raiker's build sends Microsoft none of MXC's diagnostic data.
+      </p>
+      {#if view.mxc}
+        <p class="notice {view.mxc.available ? 'notice-ok' : 'notice-danger'}" role="status">
+          {view.mxc.available
+            ? "Every check passed on this PC. Commands do not use it yet."
+            : "Not every check passed on this PC, so Raiker will not use it."}
+        </p>
+        <ul class="checks">
+          {#each Object.entries(view.mxc.observations) as [name, result] (name)}
+            <li class:failed={result !== "enforced"}>
+              {MXC_OBSERVATIONS[name] ?? name} — {result === "enforced" ? "passed" : result === "unenforced" ? "failed" : "could not tell"}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="quiet">Not checked on this PC yet.</p>
+      {/if}
+      <button class="btn btn-soft btn-sm" type="button" disabled={busy || measuring} onclick={() => void measureMxc()}>
+        {measuring ? "Checking…" : view.mxc ? "Check again" : "Check this PC"}
+      </button>
+    </div>
     {#if view.wsl_configured}
       <p class="notice notice-ok">WSL2 is set up.</p>
       <button class="btn btn-ghost btn-sm" type="button" disabled={busy} onclick={() => void remove()}>Remove WSL2…</button>
@@ -178,5 +232,10 @@
   fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
   .option { display: flex; align-items: center; gap: var(--space-2); }
   .setup { display: grid; gap: var(--space-2); }
+  .mxc { display: grid; gap: var(--space-2); border-top: 1px solid var(--border); padding-top: var(--space-3); }
+  .mxc h4 { margin: 0; font-size: var(--text-sm); }
+  .checks { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+  .checks .failed { color: var(--danger); }
+  .mxc .btn { justify-self: start; }
   .setup input { width: 100%; font-family: var(--font-mono); font-size: var(--text-xs); }
 </style>

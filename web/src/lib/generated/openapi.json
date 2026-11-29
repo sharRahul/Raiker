@@ -7103,6 +7103,16 @@
             "title": "Enforced",
             "type": "boolean"
           },
+          "mxc": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MxcProbeView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "native_install_command": {
             "anyOf": [
               {
@@ -25524,6 +25534,69 @@
           "max_bytes"
         ],
         "title": "MoveStatusView",
+        "type": "object"
+      },
+      "MxcProbeView": {
+        "description": "RU-05 — the last measurement of Microsoft's MXC ProcessContainer here.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "checked_at": {
+            "title": "Checked At",
+            "type": "string"
+          },
+          "observations": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Observations",
+            "type": "object"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "sdk_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sdk Version"
+          },
+          "telemetry_routed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telemetry Routed"
+          }
+        },
+        "required": [
+          "available",
+          "reason_code",
+          "observations",
+          "sdk_version",
+          "telemetry_routed",
+          "checked_at"
+        ],
+        "title": "MxcProbeView",
         "type": "object"
       },
       "NativeUsageMetricView": {
@@ -44688,6 +44761,25 @@
           }
         },
         "summary": "Put Command Sandbox"
+      }
+    },
+    "/api/command-sandbox/mxc/probe": {
+      "post": {
+        "description": "RU-05 — measure Microsoft's MXC ProcessContainer on this PC now.\n\nWindows only. Runs the runner's own probe (synthetic fixtures, MXC\ntelemetry routing off in Raiker's build) and keeps the verdict, which the\nsandbox view then reports. It does not change which boundary runs commands.",
+        "operationId": "probe_command_sandbox_mxc_api_command_sandbox_mxc_probe_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandSandboxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Probe Command Sandbox Mxc"
       }
     },
     "/api/command-sandbox/wsl/remove": {

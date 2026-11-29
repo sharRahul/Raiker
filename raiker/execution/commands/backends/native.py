@@ -564,6 +564,59 @@ class NativeSandboxDriver:
             return None
         return status if isinstance(status, dict) else None
 
+    # -- RU-05: Microsoft's MXC ProcessContainer, measured ------------------
+
+    def _mxc_probe_path(self) -> Path:
+        return Path(self.workspace_root) / ".raiker" / "mxc-probe.json"
+
+    def probe_mxc(self) -> dict[str, Any] | None:
+        """Run the runner's MXC probe now and keep its verdict.
+
+        The runner measures every mandatory observation with its own selftest,
+        once outside and once inside a ProcessContainer, using synthetic
+        fixtures under ``.raiker/mxc-probe``. Raiker's runner is built with
+        Microsoft's MXC telemetry routing forced off. None off Windows or
+        without a runner; a failed run is recorded as unavailable.
+        """
+        if not _on_windows():
+            return None
+        binary, reason = self.locate()
+        if binary is None:
+            return {"available": False, "reason_code": reason, "observations": {}, "checked_at": utc_now()}
+        fixtures = Path(self.workspace_root) / ".raiker" / "mxc-probe"
+        fixtures.mkdir(parents=True, exist_ok=True)
+        try:
+            completed = subprocess.run(  # noqa: S603 - the verified runner, fixed argv
+                [str(binary), "--probe", "--boundary", "mxc", "--workspace", str(fixtures)],
+                capture_output=True, text=True, timeout=180, check=False,
+            )
+            report = json.loads(completed.stdout.strip() or "{}")
+        except (OSError, ValueError, subprocess.SubprocessError):
+            report = {}
+        observations = report.get("observations") if isinstance(report, dict) else None
+        result: dict[str, Any] = {
+            "available": bool(isinstance(report, dict) and report.get("available") is True),
+            "reason_code": (report.get("reason_code") if isinstance(report, dict) else None)
+            or (None if report else "mxc_probe_failed"),
+            "observations": {str(k): str(v) for k, v in observations.items()}
+            if isinstance(observations, dict) else {},
+            "sdk_version": report.get("sdk_version") if isinstance(report, dict) else None,
+            "telemetry_routed": report.get("telemetry_routed") if isinstance(report, dict) else None,
+            "checked_at": utc_now(),
+        }
+        path = self._mxc_probe_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(result), encoding="utf-8")
+        return result
+
+    def last_mxc_probe(self) -> dict[str, Any] | None:
+        """The last kept MXC verdict, or None when it was never measured here."""
+        try:
+            value = json.loads(self._mxc_probe_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return value if isinstance(value, dict) else None
+
     def wsl_execution_pin(self) -> tuple[str | None, str | None]:
         """Require the installed distro runner to match the verified package.
 

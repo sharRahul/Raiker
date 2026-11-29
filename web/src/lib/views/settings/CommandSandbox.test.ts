@@ -104,3 +104,27 @@ it("says Bubblewrap is in use on Linux when it is installed (RU-04)", async () =
   render(CommandSandbox);
   expect(await screen.findByText(/Bubblewrap is installed/)).toBeInTheDocument();
 });
+
+it("checks MXC on this PC and lists each result, without using it for commands (RU-05)", async () => {
+  vi.spyOn(api, "commandSandbox").mockResolvedValue({ ...windows, mxc: null });
+  const measured = {
+    available: false,
+    reason_code: "mxc_observation_unenforced",
+    observations: { relay: "enforced", egress: "unenforced", descendant_reaped: "indeterminate" },
+    sdk_version: "1.1.0",
+    telemetry_routed: false,
+    checked_at: "2026-11-29T00:00:00Z",
+  };
+  const probe = vi.spyOn(api, "probeCommandSandboxMxc").mockResolvedValue({ ...windows, mxc: measured });
+  render(CommandSandbox);
+
+  expect(await screen.findByText("Not checked on this PC yet.")).toBeInTheDocument();
+  expect(screen.getByText(/sends Microsoft none of MXC's diagnostic data/)).toBeInTheDocument();
+  await fireEvent.click(screen.getByRole("button", { name: "Check this PC" }));
+
+  await waitFor(() => expect(probe).toHaveBeenCalled());
+  expect(await screen.findByText(/Not every check passed on this PC/)).toBeInTheDocument();
+  expect(screen.getByText("No internet — failed")).toBeInTheDocument();
+  expect(screen.getByText("Leftover processes are stopped — could not tell")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+});

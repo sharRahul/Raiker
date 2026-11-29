@@ -51,6 +51,9 @@ mod selftest;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod wsl_paths;
 
+#[cfg(windows)]
+mod mxc_windows;
+
 #[cfg(unix)]
 #[path = "boundary_unix.rs"]
 mod boundary;
@@ -97,6 +100,11 @@ fn dispatch(arguments: &[String]) -> Result<i32, String> {
             #[cfg(windows)]
             if named(arguments, "--boundary").as_deref() == Some("wsl") {
                 println!("{}", boundary::wsl::probe());
+                return Ok(0);
+            }
+            #[cfg(windows)]
+            if named(arguments, "--boundary").as_deref() == Some("mxc") {
+                println!("{}", mxc_windows::probe(Path::new(&workspace)));
                 return Ok(0);
             }
             #[cfg(windows)]

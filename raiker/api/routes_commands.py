@@ -32,6 +32,7 @@ from raiker.api.wire.commands import (
     CredentialDeltaDiscarded,
     CredentialDeltaList,
     CredentialDeltaView,
+    MxcProbeView,
     TaskWorkspaceDiscarded,
     TaskWorkspaceFileDiff,
     TaskWorkspaceList,
@@ -372,6 +373,7 @@ def sandbox_view(workspace_root: str | Path, choice: str) -> CommandSandboxView:
         "native_ready": native_ready,
         "native_install_command": native_install,
         "enforced": driver.probe().available,
+        "mxc": cast(MxcProbeView | None, driver.last_mxc_probe()) if applies else None,
     }
 
 
@@ -407,6 +409,32 @@ def put_command_sandbox(
         {"windows_backend": choice},
     )
     view: CommandSandboxView = _sandbox_view(request, choice)
+    return serialize_dto(view)
+
+
+@router.post("/api/command-sandbox/mxc/probe")
+def probe_command_sandbox_mxc(
+    request: Request,
+    auth_data: tuple[ApiSession, Principal] = Depends(_auth),
+) -> dict[str, Any]:
+    """RU-05 — measure Microsoft's MXC ProcessContainer on this PC now.
+
+    Windows only. Runs the runner's own probe (synthetic fixtures, MXC
+    telemetry routing off in Raiker's build) and keeps the verdict, which the
+    sandbox view then reports. It does not change which boundary runs commands.
+    """
+    from raiker.execution.commands.backends.native import NativeSandboxDriver  # noqa: PLC0415
+    from raiker.execution.commands.sandbox_backend import load_windows_backend  # noqa: PLC0415
+
+    root = request.app.state.workspace_root
+    result = NativeSandboxDriver(root).probe_mxc()
+    if result is None:
+        raise refusal(status.HTTP_409_CONFLICT, "mxc_not_applicable")
+    _audit_workspace(
+        request, auth_data[0].principal_id, "", "command_sandbox_mxc_probed",
+        {"available": result["available"], "reason_code": result.get("reason_code")},
+    )
+    view: CommandSandboxView = _sandbox_view(request, load_windows_backend(root))
     return serialize_dto(view)
 
 

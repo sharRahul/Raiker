@@ -691,6 +691,38 @@ and harden Raiker's AppContainer + Job Object runner. Revisit when MXC claims a
 security boundary. Licence and supported Windows versions were not assessed,
 because the security disclaimer already rules it out.
 
+## Windows MXC in Raiker's runner (2026-11-29)
+
+**RU-05: MXC is measured by Raiker's own runner; commands do not use it yet.**
+The runner links Microsoft's `mxc-sdk` **1.1.0** (MIT, pinned, Windows only)
+and gains `--probe --boundary mxc --workspace <dir>`, which repeats the
+2026-11-26 evaluation without Node: Raiker's `--selftest` runs once outside
+containment and once inside a ProcessContainer (copy read-write; the masked
+file, a denied root with an ALL APPLICATION PACKAGES grant below it, `.git` and
+`.raiker` denied; egress, ingress and host loopback denied). The contained
+child is `raiker-selftest.exe`, a selftest-only binary installed beside the
+runner, because the runner itself now links MXC and its COM, shell and event
+tracing DLLs fail to initialise inside a container (`0xC0000142`).
+
+**Telemetry.** MXC's Required diagnostic events cannot be switched off at run
+time, but its build script routes them to Microsoft only when it embeds the
+signed telemetry component. `native/.cargo/config.toml` forces
+`MXC_TELEMETRY_COMPONENT_PATH` empty for every profile, so no Raiker build of
+the runner routes MXC events; a unit test fails if the value changes. The
+probe reports `telemetry_routed: false`.
+
+**Measured on the Windows test PC (build 26300):** all eleven observations
+enforced and the container exited 0. **Settings → Advanced → Runtime** shows
+*Windows process isolation (MXC)* with **Check this PC**
+(`POST /api/command-sandbox/mxc/probe`, audited as
+`command_sandbox_mxc_probed`), each observation as passed, failed or could not
+tell, and that commands do not use it yet.
+
+**Still open before MXC runs commands:** the launch adapter (disposable copy
+lifetime, toolchain mounts, terminals, allow-listed downloads, concurrency,
+resource limits) with restart and adversarial tests, and the Windows backend
+choice offered only when the last probe enforced every observation.
+
 ## Windows MXC evaluation (2026-11-26)
 
 **RU-05 measurement recorded; no production backend enabled.** Tested the

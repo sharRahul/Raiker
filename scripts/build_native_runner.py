@@ -89,6 +89,11 @@ def install(built: Path, wsl: bool = False) -> Path:
     directory.mkdir(parents=True, exist_ok=True)
     destination = directory / binary_name(wsl)
     shutil.copy2(built, destination)
+    # RU-05 — the MXC probe's contained child, a selftest-only binary built
+    # with the runner (the runner itself links MXC and cannot run contained).
+    selftest = built.with_name("raiker-selftest.exe")
+    if sys.platform == "win32" and not wsl and selftest.is_file():
+        shutil.copy2(selftest, directory / selftest.name)
     # The digest is recorded beside the binary and checked before the runner is
     # used. It detects corruption and casual replacement. It is **not**
     # protection against someone with write access to the install directory, who

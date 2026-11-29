@@ -255,6 +255,7 @@ VERIFIED: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/command-sandbox"),
         ("PUT", "/api/command-sandbox"),
         ("POST", "/api/command-sandbox/wsl/setup"),
+        ("POST", "/api/command-sandbox/mxc/probe"),
         ("POST", "/api/command-sandbox/wsl/remove"),
         ("GET", "/api/command-workspaces"),
         ("GET", "/api/command-workspaces/{workspace_id}/diff"),

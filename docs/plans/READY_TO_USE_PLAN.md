@@ -8,8 +8,9 @@ owner's direction. **Owner:** release owner.
 
 Raiker is an **autonomous and secure personal AI agent**. The governed runtime
 exists and is tested. This plan is the remaining work between that runtime and
-the owner using Raiker every day on a **Windows or Linux desktop**, with macOS
-supported and a phone app later. Every item keeps Raiker strict: no approval,
+the owner using Raiker every day on a **Windows or Linux desktop**. macOS and a
+phone app come after (RU-23, RU-18): ready to use is not gated on a macOS
+machine. Every item keeps Raiker strict: no approval,
 audit record, encryption step or sandbox observation is removed to make
 something simpler.
 
@@ -22,7 +23,7 @@ something simpler.
 | Permissions and approvals | Keep them strict; make them easy to use. |
 | Memory | Confirm whether Raiker is at par or ahead, and make memory easy to use. |
 | Goals, tasks, schedules | Raiker can run as an **always-on host**, and **Pause interrupts a step that is already running**. |
-| Devices | Windows and Linux desktops first; macOS supported; a phone app is a later plan. |
+| Devices | Windows and Linux desktops; macOS after the first release (RU-23); a phone app is a later plan. |
 
 ## Where Raiker stands (2026-11-16)
 
@@ -51,7 +52,7 @@ build is still owed for every item (the regular-use journeys in
 | RU-01 Publish pre-releases | Open | — | Publish `0.9.0-beta.N` from green `main`; clean-machine installs |
 | RU-02 Update in place | Open | — | Update channel, Roll back, data kept across both |
 | RU-03 Windows sandbox without WSL2 | Partly done | WSL2 is used by itself when it is set up and the owner never chose ([FIXED-1563](FIXED_ITEMS.md#fixed-1563--windows-refused-every-command-until-the-owner-found-the-sandbox-setting)); commands, hooks and generated MCP servers run there on the distribution's `python3`/`node` ([FIXED-1560](FIXED_ITEMS.md#fixed-1560--with-wsl2-chosen-mcp-servers-and-hooks-still-had-no-boundary-on-windows)); a source checkout's Linux runner is documented in Troubleshooting | The restricted-account boundary stays refused until its four gaps close (per-account profile reset, explicit descendant ACLs, explicit allows below denied roots, loopback-port approximation); its setup in Raiker's first run |
-| RU-04 Linux and macOS | Partly done | Linux Bubblewrap enforced (2026-11-16 journeys); Health, Settings and the posture gate name the distribution's Bubblewrap install command when it is missing ([FIXED-1570](FIXED_ITEMS.md#fixed-1570--linux-without-bubblewrap-was-reported-as-sandboxed)) | macOS account setup behind one prompt; the same Build turn on Ubuntu 24.04 and macOS 15 |
+| RU-04 Linux | **Done** | Bubblewrap enforced and the RU-J4 Build turn (create, test, change, test again) passing on an Ubuntu VM ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-16-regular-use-journeys-on-linux)); Health, Settings and the posture gate name the distribution's Bubblewrap install command when it is missing ([FIXED-1570](FIXED_ITEMS.md#fixed-1570--linux-without-bubblewrap-was-reported-as-sandboxed)) | macOS moved to RU-23, outside ready to use |
 | RU-05 WSL2 and MXC options | Partly done | WSL2 available and measured; Raiker's runner measures MXC with telemetry routing off ([FIXED-1620](FIXED_ITEMS.md#fixed-1620--mxc-could-only-be-measured-by-a-node-script-outside-raiker-with-microsofts-telemetry-on)) and runs commands, hooks and MCP servers in it once every check passes ([FIXED-1624](FIXED_ITEMS.md#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it)) | Programs under `C:\Program Files` (Git) do not start in MXC; terminals and allow-listed downloads in MXC |
 | RU-06 Ten families | Done | Families, lines and the unit test ([FIXED-1537](FIXED_ITEMS.md#fixed-1537--permissions-was-grouped-in-six-headings-an-owner-had-to-learn)); live sweep of every family at 1440 and 390 px (RT-PERM-SWEEP-01, 2026-11-26) | — |
 | RU-07 Three postures | Partly done | Per-conversation command grant ([FIXED-1540](FIXED_ITEMS.md#fixed-1540--a-command-could-not-be-allowed-for-a-conversation-from-any-screen)); per-MCP-server *use without asking* ([FIXED-1562](FIXED_ITEMS.md#fixed-1562--a-trusted-mcp-server-could-only-be-used-by-allowing-every-server)); the three postures ([FIXED-1567](FIXED_ITEMS.md#fixed-1567--permissions-had-no-posture-only-sixty-rows-to-set-one-by-one)); on Windows with WSL2, *Work in the sandbox* ran a Build turn's writes and test without a question (RT-POSTURE-03) | The push *ask* in that journey (github.com allowed and the owner's GitHub credential); git tools for a project folder outside the workspace |
@@ -147,10 +148,11 @@ commands refused, said with the button that sets it up.
 every mandatory observation enforced, and a Build turn runs `npm test` and
 `pytest` in a copy and shows their output.
 
-**RU-04 · Linux and macOS. Linux P0 S, macOS P1 M.** Linux: Setup confirms
-Bubblewrap (or names the package). macOS: Setup runs the sandbox-account setup
-behind one administrator prompt, then the probe.
-*Done when* the same Build turn passes on Ubuntu 24.04 and macOS 15.
+**RU-04 · Linux. P0, S.** Setup confirms Bubblewrap (or names the package).
+*Done when* the Build turn passes on Ubuntu. *Done 2026-11-29:* RU-J4 passed on
+an Ubuntu VM with every Bubblewrap observation enforced. macOS, which needs a
+Mac to qualify, is RU-23 and does not gate ready to use (owner decision,
+2026-11-29).
 
 **RU-05 · WSL2 and MXC as options. P2, M.** WSL2 stays available under
 **Advanced** for Linux toolchains on Windows. Re-evaluate Microsoft's MXC with
@@ -366,6 +368,10 @@ provider keys are asked for again.
 * **RU-18 · Phone app.** A client of the always-on host (RU-13); the PWA first.
 * **RU-19 · Small machines.** A *Light* profile below 8 GB of memory.
 * **RU-20 · Windows on Arm, native.**
+* **RU-23 · macOS.** Setup runs the sandbox-account setup behind one
+  administrator prompt, then the probe; *done when* the RU-J4 Build turn passes
+  on macOS 15. The account and Seatbelt boundary already pass macOS 15 CI.
+  Split out of RU-04 on 2026-11-29 because no Mac is available to qualify it.
 
 ## Delivery order
 
@@ -374,7 +380,7 @@ provider keys are asked for again.
 3. **Week 3:** RU-14 (Pause), RU-02, RU-07, RU-06.
 4. **Week 4:** RU-13 (always-on), RU-16, RU-17; the regular-use journeys in
    [TESTING.md](TESTING.md#regular-use-journeys) on the published build.
-5. **After:** RU-04 (macOS), RU-05, RU-12, RU-15, RU-18 to RU-20.
+5. **After:** RU-23 (macOS), RU-05, RU-12, RU-15, RU-18 to RU-20.
 
 A P0 item that is not green by week 3 is shown on Health as *Not available on
 this machine*, with its fix, rather than delaying the release.
@@ -385,6 +391,10 @@ turns, and RU-J5 checks the approved facts in Memory before recall in a new
 chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
+
+- **2026-11-29 (macOS out of ready to use)** — Owner decision: ready to use is
+  Windows and Linux. RU-04 is now Linux only and **Done** (RU-J4 on Ubuntu);
+  macOS is RU-23 under *Later*.
 
 - **2026-11-29 (RU-05 commands in MXC; GitHub always allowed)** — MXC can be
   chosen as the Windows command boundary once *Check this PC* passes, and a

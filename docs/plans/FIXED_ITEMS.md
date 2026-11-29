@@ -1,5 +1,14 @@
 # Fixed items
 
+## FIXED-1627 — The release draft failed: its asset selector ran without Raiker installed
+
+**Severity: High. Area: Release (RU-01). Status: Fixed 2026-11-29.**
+Release run 46311098105 built, installed and verified every desktop target and
+the signed channel, then failed at *Choose one installer per platform*:
+`scripts/select_release_assets.py` imports `raiker`, whose release module needs
+`cryptography`, and neither draft job installed the package. Both the release
+and the beta draft jobs now install it first.
+
 ## FIXED-1626 — CI went red: the restart test predated `owns_host`
 
 **Severity: Medium. Area: CI (RU-13). Status: Fixed 2026-11-29.**
@@ -3080,6 +3089,7 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1627](#fixed-1627--the-release-draft-failed-its-asset-selector-ran-without-raiker-installed) | High | Release (RU-01) | Fixed 2026-11-29 |
 | [FIXED-1626](#fixed-1626--ci-went-red-the-restart-test-predated-owns_host) | Medium | CI (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1625](#fixed-1625--on-linux-keep-raiker-running-stopped-at-sign-out-and-supervised-nothing) | High | Host lifecycle (RU-13) | Fixed 2026-11-29 |
 | [FIXED-1624](#fixed-1624--mxc-could-be-measured-but-no-command-could-run-in-it) | High | Native sandbox (RU-05) | Fixed 2026-11-29 |

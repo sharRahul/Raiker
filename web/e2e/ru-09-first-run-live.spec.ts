@@ -38,6 +38,8 @@ test("RT-FIRSTRUN-01/02 — This machine lists what to set up; Posture is chosen
   test.skip(!((await title.textContent()) ?? "").startsWith("Hi, I'm Raiker"), "Not a first run.");
   await page.getByLabel("Your name").fill("Rahul");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(title).toHaveText("Where should I think?", { timeout: 30_000 });
+  await page.getByRole("button", { name: /^Decide later/ }).click();
 
   // RT-FIRSTRUN-01 — This machine: device checks, then what first run sets up.
   await expect(title).toHaveText(/What this computer can run/, { timeout: 30_000 });
@@ -53,8 +55,13 @@ test("RT-FIRSTRUN-01/02 — This machine lists what to set up; Posture is chosen
   await expect(title).toHaveText(/listen and answer aloud/, { timeout: 30_000 });
   await page.getByRole("radio", { name: "Not now", exact: true }).check();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(title).toHaveText("Where should I think?", { timeout: 30_000 });
-  await page.getByRole("button", { name: /^Decide later/ }).click();
+  // The installation check (source checkouts) comes before Posture.
+  await expect(title).toHaveText(/Checking your installation|Here is how I'll work for you\./, { timeout: 30_000 });
+  if ((await title.textContent())?.includes("Checking your installation")) {
+    const proceed = page.getByRole("button", { name: /^(Continue|Continue anyway)$/ });
+    await expect(proceed).toBeEnabled({ timeout: 120_000 });
+    await proceed.click();
+  }
 
   // RT-FIRSTRUN-02 — Posture: Ask first chosen; Read-only applied on Continue.
   await expect(title).toHaveText("Here is how I'll work for you.", { timeout: 30_000 });
@@ -66,5 +73,6 @@ test("RT-FIRSTRUN-01/02 — This machine lists what to set up; Posture is chosen
   await expect(title).not.toHaveText("Here is how I'll work for you.", { timeout: 60_000 });
 
   await page.goto(`${BASE}/#/capabilities`);
-  await expect(page.getByTestId("postures")).toContainText("Now: Read-only.", { timeout: 60_000 });
+  // Permissions marks the posture the modes match (the "Now:" line left with 82f0cf1d).
+  await expect(page.getByTestId("postures").getByRole("radio", { name: /^Read-only/ })).toBeChecked({ timeout: 60_000 });
 });

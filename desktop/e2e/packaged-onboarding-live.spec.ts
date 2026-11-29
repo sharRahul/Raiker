@@ -58,22 +58,17 @@ test("an owner completes first-run setup in the installed window", async () => {
     await page.getByLabel("Your name").fill("Owner");
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
+    // RU-09 — Account, Model, This machine (voice here), Posture.
+    await expect(title).toHaveText("Where should I think?", { timeout: 60_000 });
+    await page.getByRole("button", { name: /^Decide later/ }).click();
+
     await expect(title).toHaveText("Should I be able to listen and answer aloud, on this computer?", { timeout: 60_000 });
     await page.getByRole("radio", { name: "Not now" }).check();
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
-    await expect(title).toHaveText("Where should I think?", { timeout: 60_000 });
-    await page.getByRole("button", { name: /^Decide later/ }).click();
-
     await expect(title).toHaveText("Here is how I'll work for you.", { timeout: 30_000 });
     await page.getByRole("button", { name: "Continue", exact: true }).click();
 
-    await expect(title).not.toHaveText("Here is how I'll work for you.", { timeout: 30_000 });
-    if ((await title.textContent())?.includes("Checking your installation")) {
-      const proceed = page.getByRole("button", { name: /^(Continue|Continue anyway)$/ });
-      await expect(proceed).toBeEnabled({ timeout: 120_000 });
-      await proceed.click();
-    }
     await expect(title).toHaveText(/^Setup is saved\./, { timeout: 30_000 });
     await page.screenshot({ path: join(SHOTS, "onboarding-2-ready.png") });
     await page.getByRole("button", { name: "Go to Home" }).click();

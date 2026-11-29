@@ -64,25 +64,16 @@ test("RT-QUI-16 — first launch is a setup conversation: Hello, Where should I 
   test.skip(!heading.startsWith("Hi, I'm Raiker"), `Setup resumed on "${heading}", so this is not a first run.`);
   // FIRST-02 — no Account stage after the account was created; no Welcome or
   // Permissions stage either. QUI-W06 — the progress line names real steps.
-  for (const gone of ["Account", "Backup", "Welcome", "Permissions"]) {
+  // RU-09 — four steps: Account (the name), Model, This machine, Posture.
+  for (const gone of ["Backup", "Welcome", "Permissions", "Privacy"]) {
     await expect(page.locator(".stage-rail")).not.toContainText(gone);
   }
-  await expect(page.locator(".stage-rail")).toContainText("Name");
+  await expect(page.locator(".stage-rail").getByRole("listitem")).toHaveCount(4);
   await expect(page.getByRole("button", { name: "Skip setup" })).toBeVisible();
   await capture(page, `${SHOTS}/16-setup-hello.png`);
   await page.getByLabel("Your name").fill("Rahul");
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 
-  // A source checkout checks this device next; a desktop install does not.
-  await expect(title).not.toHaveText(/^Hi, I'm Raiker/, { timeout: 30_000 });
-  if ((await title.textContent())?.startsWith("What this computer can run")) {
-    await page.getByRole("button", { name: "Continue", exact: true }).click();
-  }
-  // Voice V1 adds an optional step between Name/This device and Model.
-  await expect(title).toHaveText(/listen and answer aloud/, { timeout: 30_000 });
-  await page.getByRole("radio", { name: "Not now", exact: true }).check();
-  await capture(page, `${SHOTS}/16-setup-voice-deferred.png`);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
   // QUI-W03 — three answers to "Where should I think?".
   await expect(title).toHaveText("Where should I think?", { timeout: 30_000 });
   const sofar = page.getByRole("list", { name: "Setup so far" });
@@ -94,6 +85,22 @@ test("RT-QUI-16 — first launch is a setup conversation: Hello, Where should I 
   await capture(page, `${SHOTS}/17-setup-where-to-think.png`);
   await page.getByRole("button", { name: /^Decide later/ }).click();
 
+  // This machine: the device (source checkouts), voice, then the check.
+  await expect(title).not.toHaveText("Where should I think?", { timeout: 30_000 });
+  if ((await title.textContent())?.startsWith("What this computer can run")) {
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+  }
+  await expect(title).toHaveText(/listen and answer aloud/, { timeout: 30_000 });
+  await page.getByRole("radio", { name: "Not now", exact: true }).check();
+  await capture(page, `${SHOTS}/16-setup-voice-deferred.png`);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(title).toHaveText(/Checking your installation|Here is how I'll work for you\./, { timeout: 30_000 });
+  if ((await title.textContent())?.includes("Checking your installation")) {
+    const proceed = page.getByRole("button", { name: /^(Continue|Continue anyway)$/ });
+    await expect(proceed).toBeEnabled({ timeout: 120_000 });
+    await proceed.click();
+  }
+
   // QUI-W04 — how Raiker will ask, and where data goes. No connection requests.
   await expect(title).toHaveText("Here is how I'll work for you.", { timeout: 30_000 });
   await expect(page.getByText(/I'll ask before I send, delete, pay or share anything/)).toBeVisible();
@@ -101,12 +108,6 @@ test("RT-QUI-16 — first launch is a setup conversation: Hello, Where should I 
   await capture(page, `${SHOTS}/18-setup-how-i-ask.png`);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
 
-  await expect(title).not.toHaveText("Here is how I'll work for you.", { timeout: 30_000 });
-  if ((await title.textContent())?.includes("Checking your installation")) {
-    const proceed = page.getByRole("button", { name: /^(Continue|Continue anyway)$/ });
-    await expect(proceed).toBeEnabled({ timeout: 120_000 });
-    await proceed.click();
-  }
   // QUI-W05 / REM-LAUNCH-01 — this run deferred the model, so the last step
   // says what it actually did, and offers the first task anyway.
   await expect(title).toHaveText(/^Setup is saved\./, { timeout: 30_000 });

@@ -65,6 +65,7 @@ REVIEWED: dict[str, tuple[str, str]] = {
     "raiker/app/system_check.py": (FACTS, "sysctl for memory and CPU name"),
     "raiker/app/launcher.py": (LIFECYCLE, "Starts the Raiker host and opens the browser"),
     "raiker/app/service.py": (LIFECYCLE, "Registers Raiker's own service with the OS"),
+    "raiker/app/supervisor.py": (LIFECYCLE, "Restarts Raiker's own host on Windows (RU-13)"),
     "raiker/app/desktop_shell.py": (LIFECYCLE, "Starts the desktop window"),
     "raiker/app/desktop_build.py": (LIFECYCLE, "Packaging, developer and CI only"),
     "raiker/app/desktop_smoke.py": (LIFECYCLE, "Packaging smoke test, CI only"),

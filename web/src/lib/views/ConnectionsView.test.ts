@@ -131,6 +131,39 @@ describe("Connections › Services (QUI-L07)", () => {
     expect(screen.getByText(/Blocked at/)).toHaveTextContent("Account connected");
   });
 
+  // E2E-2 — "Turn it on in Permissions" must come with the way there, whatever
+  // preset the connection uses; Read only used to hide it.
+  it("links to Permissions beside a block only Permissions can lift", async () => {
+    stubFetch(
+      routes(
+        [connector({ installed: true, enabled: true, auth_status: "connected", preset: "read_only" })],
+        [extension({ connected: true, enabled: true, blocked_reason: "capability_gate_closed" })],
+      ),
+    );
+    render(ConnectionsView);
+    await fireEvent.click(await screen.findByRole("option", { name: /gmail/i }));
+    expect(await screen.findByRole("link", { name: "Open Gmail in Permissions" })).toHaveAttribute(
+      "href",
+      "#/capabilities?item=connector_gmail_runtime",
+    );
+  });
+
+  // E2E-2 — a revoked token is still in the vault; it is not "absent".
+  it("says the service refused a revoked credential, not that none is stored", async () => {
+    stubFetch(
+      routes(
+        [connector({ installed: true, enabled: true, auth_status: "reauth_required", preset: "read_only" })],
+        [extension({ blocked_reason: "reauthentication_required" })],
+      ),
+    );
+    render(ConnectionsView);
+    await fireEvent.click(await screen.findByRole("option", { name: /gmail/i }));
+    expect(await screen.findByText(/no longer accepts the stored credential/)).toBeInTheDocument();
+    expect(screen.getByText("The service refused the stored credential")).toBeInTheDocument();
+    expect(screen.queryByText(/No stored credential/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /in Permissions$/ })).not.toBeInTheDocument();
+  });
+
   // QUI-P04 — each activity says what it does in words, not as an HTTP verb.
   it("says what Raiker may do with the service: reads, changes, can't be undone", async () => {
     const operations = [

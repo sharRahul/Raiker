@@ -415,19 +415,43 @@ def _refresh_lease(principal_id: str, connector_id: str) -> asyncio.Lock:
     return lock
 
 
+#: E2E-2 — activities Raiker ships for a catalogue connection, so connecting
+#: the account is enough to use it. Reads only; an owner who imports a manifest
+#: of their own replaces the built-in one.
+_BUILT_IN_MANIFESTS = {"github": "connector-manifest-github.json"}
+
+
+def built_in_manifest(connector_id: str) -> dict[str, Any] | None:
+    """The manifest Raiker ships for *connector_id*, or ``None``."""
+    name = _BUILT_IN_MANIFESTS.get(connector_id)
+    if name is None:
+        return None
+    return cast(
+        dict[str, Any],
+        json.loads(files("raiker.config").joinpath(name).read_text(encoding="utf-8")),
+    )
+
+
+def connector_manifest(store: SQLiteStore, connector_id: str) -> dict[str, Any] | None:
+    """The owner's imported manifest, else the built-in one, else ``None``."""
+    with store.connect() as connection:
+        row = connection.execute(
+            "SELECT manifest_json FROM connector_manifests WHERE connector_id=?",
+            (connector_id,),
+        ).fetchone()
+    if row is not None:
+        return cast(dict[str, Any], json.loads(row["manifest_json"]))
+    return built_in_manifest(connector_id)
+
+
 class ConnectorInvoker:
     def __init__(self, store: SQLiteStore) -> None:
         self.store = store
 
     def _operation(self, connector_id: str, operation_id: str) -> tuple[ConnectorOperation, str]:
-        with self.store.connect() as connection:
-            row = connection.execute(
-                "SELECT manifest_json FROM connector_manifests WHERE connector_id=?",
-                (connector_id,),
-            ).fetchone()
-        if row is None:
+        manifest = connector_manifest(self.store, connector_id)
+        if manifest is None:
             raise ValueError("connector_manifest_missing")
-        manifest = json.loads(row["manifest_json"])
         compiled = compile_manifest(manifest)
         operation = next(
             (item for item in compiled["operations"] if item["operation_id"] == operation_id), None
@@ -479,12 +503,16 @@ class ConnectorInvoker:
         parsed = urlparse(base_url)
         if parsed.scheme != "https" or parsed.hostname != definition.host:
             raise ValueError("connector_manifest_host_denied")
-        if definition.host not in connector_egress_allowlist():
-            raise ValueError("connector_egress_denied")
         vault = ConnectorVault(self.store)
         # QUI-F07 — the named account's own credential; none means the default.
         key = credential_key(connector_id, account_id)
         credential = vault.get(principal_id, key)
+        # E2E-2 — connecting the account here is the owner's consent to reach
+        # its one fixed host (checked above against the catalogue), as signing
+        # in to Gmail is. Without a stored credential the allowlist alone
+        # decides, and any other host is still refused.
+        if credential is None and definition.host not in connector_egress_allowlist():
+            raise ValueError("connector_egress_denied")
         if credential is None:
             raise ValueError("connector_auth_required")
         meta = vault.metadata(principal_id, key)
@@ -706,12 +734,7 @@ class ConnectorInvoker:
         required = ("refresh_token", "client_id", "client_secret")
         if any(not credential.get(key) for key in required):
             raise ValueError("connector_reauth_required")
-        with self.store.connect() as connection:
-            row = connection.execute(
-                "SELECT manifest_json FROM connector_manifests WHERE connector_id=?",
-                (connector_id,),
-            ).fetchone()
-        manifest = json.loads(row["manifest_json"]) if row else {}
+        manifest = connector_manifest(self.store, connector_id) or {}
         schemes = manifest.get("components", {}).get("securitySchemes", {})
         token_url: str | None = None
         if isinstance(schemes, dict):

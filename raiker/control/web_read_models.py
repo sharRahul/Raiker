@@ -237,7 +237,9 @@ class WebReadModels:
             connected = auth_status == "connected"
             enabled = bool(installation and installation.get("enabled"))
             gate_open = gate is None or (gate.capability_enabled and gate.decision_mode != "deny")
-            egress_ok = gate is None or gate.egress_allowed
+            # E2E-2 — a credential stored for this connection is the owner's
+            # consent to its one fixed host, as the invoker also reads it.
+            egress_ok = gate is None or gate.egress_allowed or credential is not None
             usable = installed and connected and enabled and gate_open and egress_ok
             rows.append(
                 ExtensionView(

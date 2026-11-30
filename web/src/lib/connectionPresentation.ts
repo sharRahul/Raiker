@@ -34,9 +34,13 @@ export function connectionSteps(extension: ExtensionView): LifecycleStep[] {
     {
       label: "Account connected",
       met: extension.connected,
+      // E2E-2 — a credential the service refused is still in the vault, so
+      // "no stored credential" would be untrue beside "sign in again".
       note: extension.connected
         ? "A credential is stored in the vault"
-        : "No stored credential — the value is never shown here either way",
+        : extension.blocked_reason === "reauthentication_required"
+          ? "The service refused the stored credential"
+          : "No stored credential — the value is never shown here either way",
     },
     {
       label: "Enabled for the session",
@@ -59,7 +63,7 @@ export function connectionBlockedCopy(extension: ExtensionView): string {
     case "not_installed":
       return "Not added yet. Add it with Add connection.";
     case "reauthentication_required":
-      return "The stored credential expired. Connect the account again to continue.";
+      return "The service no longer accepts the stored credential: it was revoked or has expired. Connect the account again to continue.";
     case "account_not_connected":
       return "Added, but no account credential is stored for it.";
     case "not_enabled_for_session":
@@ -83,4 +87,24 @@ export function connectionBlockedCopy(extension: ExtensionView): string {
     default:
       return "Ready to use in a governed turn.";
   }
+}
+
+/** Blocked reasons that only Permissions can lift. */
+const PERMISSIONS_REASONS = new Set([
+  "capability_gate_closed",
+  "capability_below_runtime_level",
+  "capability_decision_mode_deny",
+]);
+
+/**
+ * E2E-2 — where the owner lifts a block that names Permissions, opened at this
+ * connection's permission; `null` when the block is fixed somewhere else. The
+ * copy says "in Permissions", so the way there must be beside it whatever
+ * preset the connection uses.
+ */
+export function connectionPermissionsHref(extension: ExtensionView): string | null {
+  if (!extension.blocked_reason || !PERMISSIONS_REASONS.has(extension.blocked_reason)) return null;
+  return extension.capability
+    ? `#/capabilities?item=${encodeURIComponent(extension.capability)}`
+    : "#/capabilities";
 }

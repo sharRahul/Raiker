@@ -1,0 +1,59 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "GitHub (built in, read only)",
+    "version": "2026-11-30",
+    "description": "Raiker's built-in GitHub activities: reads only. An owner who imports a manifest of their own replaces this one."
+  },
+  "servers": [{ "url": "https://api.github.com" }],
+  "paths": {
+    "/user": {
+      "get": {
+        "operationId": "getAuthenticatedUser",
+        "summary": "Read who this account is signed in as"
+      }
+    },
+    "/user/repos": {
+      "get": {
+        "operationId": "listMyRepositories",
+        "summary": "List the repositories this account can reach"
+      }
+    },
+    "/repos/{owner}/{repo}": {
+      "get": {
+        "operationId": "getRepository",
+        "summary": "Read a repository's details"
+      }
+    },
+    "/repos/{owner}/{repo}/issues": {
+      "get": {
+        "operationId": "listIssues",
+        "summary": "List a repository's issues"
+      }
+    },
+    "/repos/{owner}/{repo}/issues/{issue_number}": {
+      "get": {
+        "operationId": "getIssue",
+        "summary": "Read one issue"
+      }
+    },
+    "/repos/{owner}/{repo}/pulls": {
+      "get": {
+        "operationId": "listPullRequests",
+        "summary": "List a repository's pull requests"
+      }
+    },
+    "/repos/{owner}/{repo}/pulls/{pull_number}": {
+      "get": {
+        "operationId": "getPullRequest",
+        "summary": "Read one pull request"
+      }
+    },
+    "/search/issues": {
+      "get": {
+        "operationId": "searchIssues",
+        "summary": "Search issues and pull requests"
+      }
+    }
+  }
+}

@@ -40,6 +40,7 @@ from raiker.runtime.connector_ecosystem import (
     ConnectorOperation,
     ConnectorVault,
     compile_manifest,
+    connector_manifest,
     credential_status,
 )
 from raiker.storage.sqlite import SQLiteStore
@@ -135,16 +136,13 @@ async def connector_store(
                    WHERE principal_id=? AND connector_id=? ORDER BY started_at DESC LIMIT 1""",
                 (session.principal_id, definition.connector_id),
             ).fetchone()
-            manifest_row = connection.execute(
-                "SELECT manifest_json FROM connector_manifests WHERE connector_id=?",
-                (definition.connector_id,),
-            ).fetchone()
         operations: list[ConnectorOperation] = []
-        if manifest_row:
-            try:
-                operations = compile_manifest(json.loads(manifest_row["manifest_json"]))["operations"]
-            except (ValueError, json.JSONDecodeError):
-                operations = []
+        try:
+            manifest = connector_manifest(store, definition.connector_id)
+            if manifest is not None:
+                operations = compile_manifest(manifest)["operations"]
+        except (ValueError, json.JSONDecodeError):
+            operations = []
         items.append(
             cast(StoreConnector, {
                 "connector_id": definition.connector_id,

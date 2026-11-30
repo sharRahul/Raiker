@@ -34,6 +34,7 @@
   import { addFromHash, itemFromHash } from "../listDetail";
   import {
     connectionBlockedCopy,
+    connectionPermissionsHref,
     connectionStatus,
     connectionSteps,
   } from "../connectionPresentation";
@@ -387,8 +388,12 @@
 
           {#if extension !== null}
             <LifecycleTrack steps={connectionSteps(extension)} blockedReason={extension.blocked_reason} />
+            {@const permissionsHref = connectionPermissionsHref(extension)}
             <p class="reason" class:blocked={extension.blocked_reason !== null}>
               {connectionBlockedCopy(extension)}
+              {#if permissionsHref}
+                <a href={permissionsHref}>Open {connector.display_name} in Permissions</a>
+              {/if}
             </p>
           {/if}
           {#if pending > 0}
@@ -437,7 +442,7 @@
                 {/each}
               </ul>
             {:else}
-              <p>No activities are registered yet. Import its manifest to add them.</p>
+              <p>Raiker has no built-in activities for {connector.display_name} yet. Import its manifest to add them.</p>
             {/if}
           </section>
 

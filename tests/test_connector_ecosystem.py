@@ -477,3 +477,92 @@ class TestConnectorResponseSizeContract:
         kept, total = _read_bounded(response)
         assert total == CONNECTOR_RESPONSE_MAX_BYTES
         assert _connector_result(response, kept, total) == payload
+
+
+# E2E-2 — GitHub was connected and permitted but had no activities until the
+# owner wrote an OpenAPI file, and its host had to be typed into an environment
+# variable. Raiker now ships read-only GitHub activities, and the credential the
+# owner stores for the connection is consent to GitHub's one fixed host.
+def _github_connected(client: TestClient, auth: dict[str, str]) -> None:
+    assert client.post("/api/connector-store/github/install", headers=auth).status_code == 200
+    assert client.put(
+        "/api/connector-store/github/credentials",
+        headers=auth,
+        json={"values": {"access_token": "secret-token"}},
+    ).status_code == 200
+    assert client.put(
+        "/api/connector-store/github/enabled?enabled=true", headers=auth
+    ).status_code == 200
+
+
+def test_github_offers_built_in_read_only_activities_without_an_import(
+    client: TestClient,
+) -> None:
+    auth = headers(client)
+    _github_connected(client, auth)
+    github = next(
+        item for item in client.get("/api/connector-store", headers=auth).json()["connectors"]
+        if item["connector_id"] == "github"
+    )
+    ids = {operation["operation_id"] for operation in github["operations"]}
+    assert {"getAuthenticatedUser", "listMyRepositories", "getIssue", "getPullRequest"} <= ids
+    assert {operation["method"] for operation in github["operations"]} == {"GET"}
+    assert not any(operation["requires_confirmation"] for operation in github["operations"])
+
+
+def test_an_imported_manifest_replaces_the_built_in_one(client: TestClient) -> None:
+    auth = headers(client)
+    setup_connector(client, auth, "get")
+    github = next(
+        item for item in client.get("/api/connector-store", headers=auth).json()["connectors"]
+        if item["connector_id"] == "github"
+    )
+    assert [operation["operation_id"] for operation in github["operations"]] == ["getRepo"]
+
+
+def test_a_stored_credential_reaches_its_own_host_without_an_allowlist(
+    workspace: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    monkeypatch.delenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", raising=False)
+    auth = headers(client)
+    _github_connected(client, auth)
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(f"{request.method} {request.url}")
+        return httpx.Response(200, json={"login": "owner"})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        "raiker.runtime.connector_ecosystem.httpx.AsyncClient",
+        lambda **kwargs: real(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    principal = client.get("/api/auth/me", headers=auth).json().get("principal_id", "principal_owner")
+    result = asyncio.run(
+        ConnectorInvoker(SQLiteStore(workspace)).invoke(
+            principal, "github", "getAuthenticatedUser", {}
+        )
+    )
+    assert seen == ["GET https://api.github.com/user"]
+    assert result["data"] == {"login": "owner"}
+
+
+def test_without_a_credential_the_allowlist_still_decides(
+    workspace: Path, client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    monkeypatch.delenv("RAIKER_CONNECTOR_EGRESS_ALLOWLIST", raising=False)
+    auth = headers(client)
+    _github_connected(client, auth)
+    principal = client.get("/api/auth/me", headers=auth).json().get("principal_id", "principal_owner")
+    # An account with no credential of its own: nothing the owner stored
+    # consents to the host, so the empty allowlist refuses before any request.
+    with pytest.raises(ValueError, match="connector_egress_denied"):
+        asyncio.run(
+            ConnectorInvoker(SQLiteStore(workspace)).invoke(
+                principal, "github", "getAuthenticatedUser", {}, account_id="acct_unstored"
+            )
+        )

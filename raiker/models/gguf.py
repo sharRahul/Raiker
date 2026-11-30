@@ -47,6 +47,15 @@ class _Reader:
 _SCALAR_FORMATS = {0: "<B", 1: "<b", 2: "<H", 3: "<h", 4: "<I", 5: "<i", 6: "<f", 7: "<?", 10: "<Q", 11: "<q", 12: "<d"}
 
 
+def is_vision_projector(filename: str) -> bool:
+    """True for a multimodal projector (``mmproj-*.gguf``), which is not a model.
+
+    llama.cpp loads a projector beside a model with ``--mmproj``; on its own it
+    cannot answer, so pickers and the library must not offer it as one.
+    """
+    return "mmproj" in Path(filename).name.lower()
+
+
 def _value(reader: _Reader, value_type: int) -> Any:
     if value_type == 8:
         return reader.string()

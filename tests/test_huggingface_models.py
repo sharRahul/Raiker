@@ -233,3 +233,25 @@ def test_download_refuses_a_file_the_hub_gives_no_digest_for(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="hugging_face_download_unverifiable"):
         service.download("owner/repo", _q8(service), tmp_path / "models")
     assert not (tmp_path / "models" / "model-Q8_0.gguf").exists()
+
+
+# E2E-2 — a vision projector (`mmproj-*.gguf`) is loaded beside a model with
+# `--mmproj`; on its own it cannot answer, so it must not read as a variant.
+def test_vision_projectors_are_not_offered_as_models(tmp_path: Path) -> None:
+    hub = FakeHub()
+    original = hub.model_info
+
+    def model_info(repo_id: str, *, revision: str | None, token: str | None) -> SimpleNamespace:
+        info = original(repo_id, revision=revision, token=token)
+        info.siblings = [
+            SimpleNamespace(rfilename="Qwen3.5-9B-Q4_K_M.gguf", size=500),
+            SimpleNamespace(rfilename="mmproj-F16.gguf", size=90),
+            SimpleNamespace(rfilename="mmproj-BF16.gguf", size=90),
+        ]
+        return info
+
+    hub.model_info = model_info  # type: ignore[method-assign]
+
+    variants = HuggingFaceService(hub, cache_dir=tmp_path / "hf").variants("owner/repo")
+
+    assert [variant.files for variant in variants] == [("Qwen3.5-9B-Q4_K_M.gguf",)]

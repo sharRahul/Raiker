@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from raiker.contracts.ids import utc_now
-from raiker.models.gguf import read_gguf_metadata
+from raiker.models.gguf import is_vision_projector, read_gguf_metadata
 from raiker.models.wire import LocalModelView
 
 _SHARD = re.compile(r"^(?P<base>.+)-(?P<part>\d{5})-of-(?P<total>\d{5})\.gguf$", re.IGNORECASE)
@@ -73,7 +73,11 @@ class ModelLibraryService:
                     mlx_directories.append(directory_path)
                 for name in names:
                     candidate = Path(directory) / name
-                    if candidate.suffix.lower() != ".gguf" or candidate.is_symlink():
+                    if (
+                        candidate.suffix.lower() != ".gguf"
+                        or candidate.is_symlink()
+                        or is_vision_projector(name)
+                    ):
                         continue
                     try:
                         candidate.resolve().relative_to(root)

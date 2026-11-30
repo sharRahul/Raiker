@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from raiker.contracts.views import View
+from raiker.models.gguf import is_vision_projector
 
 _FULL_REVISION = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
 _SHARD = re.compile(r"^(?P<base>.+)-(?P<part>\d{5})-of-(?P<total>\d{5})\.gguf$", re.IGNORECASE)
@@ -176,7 +177,7 @@ class HuggingFaceService:
         groups: dict[str, list[tuple[str, int, int, int]]] = {}
         singles: list[tuple[str, int]] = []
         for filename, size in files:
-            if not filename.lower().endswith(".gguf"):
+            if not filename.lower().endswith(".gguf") or is_vision_projector(filename):
                 continue
             match = _SHARD.match(filename)
             if match:

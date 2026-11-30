@@ -126,3 +126,13 @@ def test_two_shard_sets_declaring_different_totals_stay_separate(tmp_path: Path)
     assert len(models) == 2
     assert all(model.complete is False for model in models)
     assert sorted(model.expected_shards for model in models) == [2, 3]
+
+
+def test_a_vision_projector_beside_a_model_is_not_indexed_as_one(tmp_path: Path) -> None:
+    root = tmp_path / "models"
+    root.mkdir()
+    _gguf(root / "Qwen3.5-9B-Q4_K_M.gguf", "Qwen3.5 9B")
+    _gguf(root / "mmproj-F16.gguf", "Qwen3.5 9B projector")
+    service = ModelLibraryService(SQLiteStore(tmp_path / "db"))
+    service.add_root("owner", root)
+    assert [model.name for model in service.rescan("owner")] == ["Qwen3.5 9B"]

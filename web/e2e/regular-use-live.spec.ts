@@ -65,7 +65,7 @@ async function ask(page: Page, text: string): Promise<string> {
 async function allowIfAsked(page: Page): Promise<boolean> {
   // Any decision still waiting in the conversation, as the owner sees it — a
   // resumed turn's next decision is drawn outside the last answer's group.
-  const allow = page.locator("main").getByRole("button", { name: "Allow once", disabled: false }).last();
+  const allow = page.locator("main").getByRole("button", { name: /^(Allow|Approve) once$/, disabled: false }).last();
   await page.waitForTimeout(1_500);
   if (await allow.isVisible().catch(() => false)) {
     await allow.click();
@@ -217,7 +217,7 @@ test("RU-J4 Build creates tested code in a project and changes it safely", async
     // Accept each proposed change the way the owner reviews them, until the turn ends.
     for (let round = 0; round < 12; round += 1) {
       const accept = page.locator("section.decisions").getByRole("button", { name: "Accept", disabled: false }).first();
-      const allow = page.getByRole("button", { name: "Allow once", disabled: false }).first();
+      const allow = page.locator("main").getByRole("button", { name: /^(Allow|Approve) once$/, disabled: false }).first();
       await expect(accept.or(allow).or(outcome).first()).toBeVisible({ timeout: 300_000 });
       if (await accept.isVisible().catch(() => false)) { await accept.click(); continue; }
       if (await allow.isVisible().catch(() => false)) { await allow.click(); continue; }
@@ -263,7 +263,13 @@ test("RU-J5 something the owner asks Raiker to remember is used later", async ({
   await expect(memories.getByRole("heading", { name: /metric units/i }).first()).toBeVisible({ timeout: 120_000 });
   await expect(memories.getByRole("heading", { name: /(?=.*Okafor)(?=.*Thursday)/i }).first()).toBeVisible();
   await capture(page, join(OUT, "j5a-remember.png"));
-  await page.getByRole("button", { name: "New chat" }).first().click();
+  // Memory has no New chat of its own. Chat reopens the conversation it last
+  // showed, so the owner presses Chat's own New chat for a fresh one, and
+  // the recall is proved across conversations.
+  await page.goto(`${BASE}/#/new-chat`);
+  const fresh = page.getByRole("button", { name: "New chat", exact: true });
+  if (await fresh.isVisible().catch(() => false)) await fresh.click();
+  await expect(page.locator(".message-group-raiker")).toHaveCount(0);
   await chooseModelForTurn(page, MODEL);
   const answer = await ask(page, "Which day do I usually see my dentist, and who is it?");
   expect(answer).toMatch(/Okafor/);

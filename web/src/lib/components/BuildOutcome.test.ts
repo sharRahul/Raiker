@@ -104,6 +104,19 @@ describe("BuildOutcome", () => {
     expect(screen.getByText(/on main from abc1234/)).toBeInTheDocument();
   });
 
+  // RU-J4 — a project's own folder is recorded as "." and read "Ran in ..".
+  it("names the project's own folder in words, not as a dot", async () => {
+    stubFetch({
+      [ROUTE]: outcome({
+        outcome: "completed_verified",
+        target: { repo_kind: "local", label: "Pricing", folder: ".", branch: "", head: "", fingerprint: "f" },
+      }),
+    });
+    render(BuildOutcome, { sessionId: "sess_1", turnId: "turn_1" });
+    expect(await screen.findByText(/Ran in the project's folder\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Ran in \.\./)).toBeNull();
+  });
+
   it("names a written file that is no longer on disk, and a target that moved", async () => {
     stubFetch({
       [ROUTE]: outcome({

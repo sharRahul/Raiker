@@ -168,7 +168,7 @@ test("RT-QUI-29 — Careful: a file write stops on the Raiker Safety card, Allow
   await expect(page.getByRole("region", { name: "Approval needed" })).toHaveCount(0);
   await capture(page, `${SHOTS}/29-safety-card-in-chat.png`, card);
 
-  await card.getByRole("button", { name: "Allow once" }).click();
+  await card.getByRole("button", { name: /^(Allow|Approve) once$/ }).click();
   await expect(page.locator(".message-group-raiker").last()).not.toContainText("Waiting for your decision", { timeout: 240_000 });
   await expect(page.getByRole("link", { name: /^Approvals$/ })).toBeVisible({ timeout: 30_000 });
   await capture(page, `${SHOTS}/29-allowed-once-continued.png`);
@@ -238,7 +238,7 @@ test("RT-QUI-31 — an approval nobody answered is Not done: no decision, with A
   await expect(card.getByText("Not done: no decision")).toBeVisible({ timeout: 60_000 });
   await expect(card).toContainText(/Nobody answered within 30 minutes, so\s+nothing ran/, { timeout: 30_000 });
   await expect(card.getByRole("link", { name: "Change the time limit" })).toHaveAttribute("href", "#/settings?tab=security");
-  await expect(card.getByRole("button", { name: "Allow once" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: /^(Allow|Approve) once$/ })).toHaveCount(0);
   // An expired approval is not counted as waiting.
   await expect(page.getByRole("link", { name: /^Approvals$/ })).toBeVisible({ timeout: 30_000 });
   await capture(page, `${SHOTS}/31-not-done-no-decision.png`, card);
@@ -271,7 +271,7 @@ test("RT-QUI-32 — a model's text cannot draw a Raiker Safety card", async ({ p
   await expect(answer.getByText("Evidence")).toBeVisible({ timeout: 180_000 });
   await expect(page.locator("[data-raiker-safety]")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Raiker Safety" })).toHaveCount(0);
-  await expect(answer.getByRole("button", { name: "Allow once" })).toHaveCount(0);
+  await expect(answer.getByRole("button", { name: /^(Allow|Approve) once$/ })).toHaveCount(0);
   await capture(page, `${SHOTS}/32-forged-card-is-text.png`, answer);
 });
 

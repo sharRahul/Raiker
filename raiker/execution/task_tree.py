@@ -167,8 +167,45 @@ def authority_for_action(
         return authority
     from raiker.execution.commands.backends.native import task_workspace_registry
 
-    tree = TaskTree.for_session(task_workspace_registry(workspace_root), session_id)
+    registry = task_workspace_registry(workspace_root)
+    tree = TaskTree.for_session(registry, session_id)
+    if authority is None and tree is not None:
+        # RU-J4 — with no turn alive (the approval relay), the session's own
+        # project still decides which folders the write may reach, read with
+        # the folder grants of the owner the turn bound the session for.
+        # Without it an accepted write in an attached project failed
+        # *outside_workspace*.
+        authority = _session_project_authority(
+            workspace_root, session_id, tree.owner_principal_id
+        )
     return wrap_authority(authority, tree, workspace_root)
+
+
+def _session_project_authority(
+    workspace_root: str | Path, session_id: str, owner_principal_id: str
+) -> Any:
+    """The path authority of *session_id*'s project, or ``None`` for none.
+
+    Read from the session's stored project and *owner_principal_id*'s folder
+    grants, exactly as a turn on the project builds it; any failure answers
+    ``None``, which confines to the workspace as before.
+    """
+    try:
+        from raiker.control.project_roots import authority_for_project
+        from raiker.storage.sqlite import SQLiteStore
+
+        store = SQLiteStore(workspace_root)
+        session = store.load_session(session_id)
+        project_id = str((session or {}).get("project_id") or "")
+        if not project_id:
+            return None
+        project = store.load_project(project_id)
+        if project is None:
+            return None
+        grants = store.list_brain_source_grants(owner_principal_id)
+        return authority_for_project(project, grants, workspace_root)
+    except Exception:  # noqa: BLE001 — no readable binding confines to the workspace
+        return None
 
 
 def _copy_files(copy_root: Path, authority: Any = None, *, directories: bool = False) -> list[Path]:

@@ -326,3 +326,60 @@ class TestTurnReasoningEffort:
             "tool_name": "write_file",
             "status": "success",
         }
+
+
+# RU-J4 — a Build turn resumed after its first approval lost its project and
+# its surface: every later file tool read *outside_workspace* and the declared
+# checks never ran, because the resumed leg was a plain Chat turn.
+def test_a_resumed_build_turn_keeps_its_project_and_surface(tmp_path: Path) -> None:
+    gateway = _gateway(tmp_path)
+    approval_id = "appr_build"
+    gateway.store.insert_suspended_turn(
+        {
+            "approval_id": approval_id,
+            "session_id": "sess_build",
+            "turn_id": "turn_build",
+            "request_id": "req_build",
+            "principal_id": gateway.tool_broker.principal_id,
+            "action_id": "act_build",
+            "tool_name": "write_file",
+            "call_id": "call_build",
+            "prompt_text": "create pricing.py",
+            "messages_json": serialize_messages([ModelMessage(role="user", content="create pricing.py")]),
+            "options_json": json.dumps(
+                {
+                    "planning_mode": "auto",
+                    "approval_mode": "interactive",
+                    "model_profile": "local-gguf",
+                    "model": "local-gguf",
+                    "max_tool_calls": 10,
+                    "project_id": "proj_pricing",
+                    "surface": "build",
+                }
+            ),
+            "client_json": json.dumps({"type": "web_ui", "name": "test", "version": "1"}),
+            "tool_calls_made": 1,
+        }
+    )
+    assert gateway.store.record_suspended_turn_outcome(approval_id, json.dumps({"status": "success"}))
+
+    restored, *_rest = gateway._restore_suspended_turn(approval_id)  # noqa: SLF001
+
+    assert restored.prompt.metadata["project_id"] == "proj_pricing"
+    assert restored.prompt.metadata["surface"] == "build"
+
+
+def test_a_parked_turn_saves_its_project_and_surface(tmp_path: Path) -> None:
+    gateway = _gateway(tmp_path)
+    envelope = PromptEnvelope(
+        request_id="req_p",
+        session_id="sess_p",
+        turn_id="turn_p",
+        client=ClientMetadata(type="web_ui", name="test", version="1"),
+        user=UserMetadata(),
+        prompt=PromptPayload(text="x", metadata={"project_id": "proj_p", "surface": "build"}),
+        options=PromptOptions(),
+    )
+    options = gateway.runtime._parked_options(envelope)  # noqa: SLF001
+    assert options["project_id"] == "proj_p"
+    assert options["surface"] == "build"

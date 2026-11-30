@@ -993,30 +993,7 @@ class RuntimeOrchestrator:
                 # so it carries the same prompt rather than a synthetic blank one.
                 "prompt_text": envelope.prompt.text,
                 "messages_json": serialize_messages(messages),
-                "options_json": json.dumps({
-                    "planning_mode": envelope.options.planning_mode,
-                    "approval_mode": envelope.options.approval_mode,
-                    "model_profile": envelope.options.model_profile,
-                    "model": envelope.options.model,
-                    "reasoning_effort": envelope.options.reasoning_effort,
-                    "max_tool_calls": envelope.options.max_tool_calls,
-                    "max_cost_usd": envelope.options.max_cost_usd,
-                    # ADR-0005 — the resumed leg keeps the persona's ceiling.
-                    "persona": (
-                        envelope.prompt.metadata.get("persona")
-                        if isinstance(envelope.prompt.metadata.get("persona"), dict)
-                        else None
-                    ),
-                    # BUG-325 — what the run has spent so far rides with it, so
-                    # the turn resumed on a new orchestrator after the decision
-                    # meters the whole run rather than starting again at zero.
-                    "spent_before_pause": self._spend_snapshot(envelope),
-                    # BUG-70 — the turn's own posture rides with it, so a turn
-                    # parked in Plan mode resumes in Plan mode rather than
-                    # picking up whatever the standing modes say hours later.
-                    "capability_modes": dict(envelope.options.capability_modes),
-                    "answer_style": envelope.options.answer_style,
-                }),
+                "options_json": json.dumps(self._parked_options(envelope)),
                 "client_json": json.dumps({
                     "type": envelope.client.type,
                     "name": envelope.client.name,
@@ -1122,6 +1099,12 @@ class RuntimeOrchestrator:
             "spent_before_pause": self._spend_snapshot(envelope),
             "capability_modes": dict(envelope.options.capability_modes),
             "answer_style": envelope.options.answer_style,
+            # RU-J4 — the turn's project and surface ride with it. Without
+            # them a Build turn resumed after its first approval lost its
+            # project folder (every file tool then read *outside_workspace*)
+            # and stopped being Build, so its declared checks never ran.
+            "project_id": str(envelope.prompt.metadata.get("project_id") or "") or None,
+            "surface": str(envelope.prompt.metadata.get("surface") or "") or None,
         }
 
     def _park_for_approval(

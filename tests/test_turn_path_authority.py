@@ -216,3 +216,55 @@ class TestRegistryWiring:
 
         assert result.ok is False
         assert "outside_workspace" in (result.reason_code or "")
+
+
+class TestAnApprovedWriteAfterItsTurn:
+    """RU-J4 — the approval relay runs an accepted write with no turn alive.
+
+    It used to confine to the workspace alone, so in a project attached to a
+    folder outside it (every *Create project* folder under ``~/Raiker
+    Projects``) each accepted ``write_file`` failed *outside_workspace* and
+    the Build turn never finished.
+    """
+
+    def test_an_accepted_write_lands_in_the_sessions_attached_project(
+        self, tmp_path: Path, workspace: Path
+    ) -> None:
+        from raiker.execution.commands.backends.native import task_workspace_registry
+
+        attached = _attach(workspace, tmp_path / "Raiker Projects" / "Pricing")
+        store = attached.service.store
+        store.create_session("sess_pricing", str(workspace), user_id="owner")
+        assert store.set_session_project("sess_pricing", attached.project_id, user_id="owner")
+        # The turn bound its session to the project folder before it parked.
+        task_workspace_registry(workspace).bind(OWNER, "sess_pricing", attached.root)
+        action = governed_action(
+            "write_file",
+            principal_id=OWNER,
+            arguments={"path": "pricing.py", "text": "def final_price(t):\n    return t\n"},
+            risk_level=RiskLevelValue.LOW,
+            session_id="sess_pricing",
+        )
+
+        result = FileWriteExecutor(workspace).execute(action, _principal(attached.service))
+
+        assert result.ok, result.reason_code
+        assert not (workspace / "pricing.py").exists()
+
+    def test_a_session_with_no_project_still_confines_to_the_workspace(
+        self, tmp_path: Path, workspace: Path
+    ) -> None:
+        attached = _attach(workspace, tmp_path / "elsewhere")
+        attached.service.store.create_session("sess_plain", str(workspace), user_id="owner")
+        action = governed_action(
+            "write_file",
+            principal_id=OWNER,
+            arguments={"path": str(attached.root / "x.py"), "text": "x"},
+            risk_level=RiskLevelValue.LOW,
+            session_id="sess_plain",
+        )
+
+        result = FileWriteExecutor(workspace).execute(action, _principal(attached.service))
+
+        assert not result.ok
+        assert "outside_workspace" in str(result.reason_code)

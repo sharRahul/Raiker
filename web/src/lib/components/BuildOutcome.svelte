@@ -122,7 +122,9 @@
       </p>
     {:else if outcome.target}
       <p class="where">
-        Ran in <code>{outcome.target.folder}</code>{outcome.target.branch ? ` on ${outcome.target.branch}` : ""}{outcome.target.head ? ` from ${outcome.target.head}` : ""}.
+        <!-- RU-J4 — a project's own folder is recorded as "."; "Ran in .."
+             read as a typo, so it is named in words. -->
+        {#if !outcome.target.folder || outcome.target.folder === "."}Ran in the project's folder{:else}Ran in <code>{outcome.target.folder}</code>{/if}{outcome.target.branch ? ` on ${outcome.target.branch}` : ""}{outcome.target.head ? ` from ${outcome.target.head}` : ""}.
       </p>
     {/if}
   </div>

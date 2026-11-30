@@ -1213,6 +1213,12 @@ class AgentGateway:
                 text=str(row["prompt_text"]),
                 metadata={
                     "resumed_from_approval": approval_id,
+                    # RU-J4 — the same turn keeps its project and surface.
+                    **{
+                        key: options_raw[key]
+                        for key in ("project_id", "surface")
+                        if isinstance(options_raw.get(key), str) and options_raw[key]
+                    },
                     # ADR-0005 — the persona's ceiling holds across the approval.
                     **(
                         {"persona": options_raw["persona"]}

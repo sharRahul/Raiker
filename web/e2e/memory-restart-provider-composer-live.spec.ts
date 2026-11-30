@@ -93,7 +93,7 @@ test("memory_write runs once the owner allows it and the fact can be found in Me
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const answer = page.locator(".message-group-raiker").last();
   // Under Ask the write parks for a decision; answering it is the owner's part.
-  const allowOnce = answer.getByRole("button", { name: "Allow once" });
+  const allowOnce = answer.getByRole("button", { name: /^(Allow|Approve) once$/ });
   await expect(allowOnce.or(answer.getByText(/memory_write|remembered|saved|stored/i)).first())
     .toBeVisible({ timeout: 240_000 });
   if (await allowOnce.isVisible().catch(() => false)) await allowOnce.click();

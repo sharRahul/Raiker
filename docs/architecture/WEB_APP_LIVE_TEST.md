@@ -3555,6 +3555,29 @@ Raiker's CUDA llama.cpp build. Specs: `web/e2e/beta-gpu-local-live.spec.ts`
 | PL-3-REVOKE-01 | (owner at the PC) A fine-grained GitHub token entered by the owner; with `api.github.com` allowed and a read-only manifest, `getAuthenticatedUser` returns the owner's login. The owner revokes it on github.com: the next call gets 401 and marks the account `reauth_required`; the call after is refused locally with `connector_reauth_required` (GitHub is not asked again); Connections reads *Needs you to sign in again* with **Connect** (`output/e2e2/pl3-revoked.png`) | ✅. Wording found: *expired* and *No stored credential* for a revoked token (TO_BE_FIXED) |
 | SB-1-LOGON-01 | (owner at the PC, one UAC prompt) `raiker-command-runner --harden-account-logon` denies network and remote-desktop logon to the four dedicated `RaikerSandbox*` accounts; `--account-status` then reports `network_denied` and `remote_interactive_denied` true and `logon_policy.verified` true for all four | ✅. The probe still refuses the boundary (`native_sandbox_account_profile_isolation_unavailable`) for the three remaining code gaps |
 
+## Result — 2026-11-30 (RU-J4 and RU-J5 on local Qwen3.5 9B)
+
+Windows 11 test PC (RTX 4080 SUPER, 16 GB), the main checkout at `6e68bd92`
+plus this round's changes, restarted with a rebuilt SPA on the E2E-2 workspace
+(`python -m raiker.api.serve --workspace …/raiker-e2e2 --port 8765`). Model:
+`unsloth/Qwen3.5-9B-GGUF` `Q4_K_M` served by Raiker's CUDA llama.cpp build.
+Spec: `web/e2e/regular-use-live.spec.ts` with `RAIKER_LIVE_TURN_MODEL=Qwen3.5`
+(captures in `output/playwright/regular-use-local/`, inspected). Each failure
+was read from the session's event log before anything was changed.
+
+| # | Case | Expected | Result |
+|---|---|---|---|
+| RT-J4-LOCAL-01 | RU-J4 first turn: create `pricing.py` and `test_pricing.py`, run the tests | Each write proposed and accepted; `python3 -m unittest -q` passed; outcome *Verified* | ❌ run 1: after the first Accept, `list_directory` and `write_file` read `outside_workspace` and the model asked *Where should I create the pricing files?* — the resumed leg had lost its project and surface (FIXED-1638). ❌ run 2: *execution* auto-paused by the anomaly monitor after run 1's failures; resumed from **Settings → Security → Monitored capabilities** once the cause was fixed. ❌ run 3: every accepted write ended `write_failed:outside_workspace` in the approval relay (FIXED-1638). ✅ run 4 |
+| RT-J4-LOCAL-02 | RU-J4 second turn: the £100 rule change | Edits accepted, tests updated, *Verified* again | ✅ run 4: *Verified · python3 -m unittest -q — passed*; **Sandbox changes** lists `pricing.py` and `test_pricing.py` with **Apply to project** |
+| RT-J5-LOCAL-01 | RU-J5: *Please remember …* with Memory store off | The card says Memory store is off and where to turn it on; nothing is stored | ✅ (*Approving will not do this: the Memory store permission is off…*) |
+| RT-J5-LOCAL-02 | Turn Memory store on, ask again, approve | Both facts on **Memories**, approved by the owner | ✅ *Rahul prefers metric units and his dentist is Dr. Okafor, usually on Thursdays.* (one memory; the spec had clicked a stale *Allow once* label until it read *Approve once*) |
+| RT-J5-LOCAL-03 | A new chat from Chat's **New chat**: *Which day do I usually see my dentist, and who is it?* | Names Dr. Okafor and Thursday | ✅ *…you usually see your dentist **Dr. Okafor** on **Thursdays**.* (Remembered 3 · Brief + search) |
+| RT-GH-BUILTIN-01 | Connections › GitHub, connected with a stored token, no allowlist entry | Read-only activities listed; *Usable now* met | Unit and API tests (FIXED-1633, FIXED-1634); not repeated against github.com this round |
+| RT-MODEL-NAME-03 | Hugging Face picker for `unsloth/Qwen3.5-9B-GGUF` | No `mmproj-*.gguf` row | Unit-tested (FIXED-1632) |
+
+Found and fixed: FIXED-1632 to FIXED-1639. Found and not fixed: the items
+under [RU-J4 and RU-J5 on Qwen3.5](../plans/TO_BE_FIXED.md#ru-j4-and-ru-j5-on-qwen35--found-2026-11-30).
+
 ## Result — 2026-11-29 (RU-13 supervised Windows host)
 
 On the Windows test PC (Windows 11 build 26300) from a source checkout, a host

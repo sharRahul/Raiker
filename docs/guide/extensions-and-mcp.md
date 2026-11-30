@@ -41,8 +41,16 @@ Reference connectors with real, governed read paths: **GitHub**, **Gmail**,
 2. a decision mode above the default `ask`;
 3. an account: signed in from **Connect** (Gmail, Google Calendar, Outlook), or
    an owner credential in the server environment (`RAIKER_GITHUB_TOKEN`, …);
-4. its host reachable: a signed-in account reaches its own service's host and
-   no other; anything else needs the host on `RAIKER_CONNECTOR_EGRESS_ALLOWLIST`.
+4. its host reachable: a signed-in account, or a token you stored for it on
+   Connections, reaches its own service's host and no other; anything else
+   needs the host on `RAIKER_CONNECTOR_EGRESS_ALLOWLIST`.
+
+**GitHub** comes with read-only activities built in: who the account is, its
+repositories, a repository, issues, pull requests and issue search. Store a
+fine-grained token under **Connections → GitHub**, turn the connection on and
+Raiker can read them; nothing it does with these activities changes GitHub.
+Importing a manifest of your own replaces the built-in activities.
+Other catalogue services list no activities until you import their manifest.
 
 ### Signing in with your browser
 

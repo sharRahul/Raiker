@@ -49,7 +49,7 @@ build is still owed for every item (the regular-use journeys in
 
 | Item | State | Done | Left |
 |---|---|---|---|
-| RU-01 Publish pre-releases | Partly done | [Raiker 0.9.0](https://github.com/sharRahul/Raiker/releases/tag/v0.9.0) published 2026-11-29 as a GitHub pre-release from green `main` (beta channel; Windows self-signed, Linux GPG, macOS unsigned); the updater accepts only `X.Y.Z`, so betas are `0.9.N` on the beta channel rather than `0.9.0-beta.N`; Getting started links to it | Clean installs on Windows 11 and Ubuntu 24.04 from the release page; `SHA256SUMS.txt` on the page |
+| RU-01 Publish pre-releases | Partly done | [Raiker 0.9.0](https://github.com/sharRahul/Raiker/releases/tag/v0.9.0) published 2026-11-29 as a GitHub pre-release from green `main` (beta channel; Windows self-signed, Linux GPG, macOS unsigned); the updater accepts only `X.Y.Z`, so betas are `0.9.N` on the beta channel rather than `0.9.0-beta.N`; Getting started links to it; `SHA256SUMS.txt` on the page and attached by every future draft ([FIXED-1637](FIXED_ITEMS.md#fixed-1637--the-release-page-had-no-sha256sumstxt)) | Clean installs on Windows 11 and Ubuntu 24.04 from the release page |
 | RU-02 Update in place | Open | — | Update channel, Roll back, data kept across both |
 | RU-03 Windows sandbox without WSL2 | Partly done | WSL2 is used by itself when it is set up and the owner never chose ([FIXED-1563](FIXED_ITEMS.md#fixed-1563--windows-refused-every-command-until-the-owner-found-the-sandbox-setting)); commands, hooks and generated MCP servers run there on the distribution's `python3`/`node` ([FIXED-1560](FIXED_ITEMS.md#fixed-1560--with-wsl2-chosen-mcp-servers-and-hooks-still-had-no-boundary-on-windows)); a source checkout's Linux runner is documented in Troubleshooting | The restricted-account boundary stays refused until its three code gaps close (per-task profile reset, explicit descendant ACLs and explicit allows below denied drives, loopback-port approximation); logon rights are denied and verified on the owner's PC (SB-1-LOGON-01, 2026-11-29); its setup in Raiker's first run |
 | RU-04 Linux | **Done** | Bubblewrap enforced and the RU-J4 Build turn (create, test, change, test again) passing on an Ubuntu VM ([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-16-regular-use-journeys-on-linux)); Health, Settings and the posture gate name the distribution's Bubblewrap install command when it is missing ([FIXED-1570](FIXED_ITEMS.md#fixed-1570--linux-without-bubblewrap-was-reported-as-sandboxed)) | macOS moved to RU-23, outside ready to use |
@@ -67,7 +67,7 @@ build is still owed for every item (the regular-use journeys in
 | RU-16 Import another agent's setup | Done | `AGENTS.md`/`CLAUDE.md`/`.cursorrules` ([FIXED-1536](FIXED_ITEMS.md#fixed-1536--a-projects-agentsmd-or-claudemd-was-ignored), [FIXED-1542](FIXED_ITEMS.md#fixed-1542--a-projects-cursorrules-was-ignored)), Hermes and Markdown memory ([FIXED-1541](FIXED_ITEMS.md#fixed-1541--another-agents-markdown-memory-could-not-be-imported)), Claude Desktop / Cursor `mcpServers` paste ([FIXED-1561](FIXED_ITEMS.md#fixed-1561--an-owner-could-not-add-a-local-mcp-server-and-none-could-drive-an-application)) ; the `.cursor/rules` folder ([FIXED-1569](FIXED_ITEMS.md#fixed-1569--a-projects-cursorrules-folder-was-ignored)); ChatGPT and Claude `conversations.json` ([FIXED-1572](FIXED_ITEMS.md#fixed-1572--chatgpt-and-claude-conversation-exports-could-not-be-imported)) | — |
 | RU-17 Move to another machine | Done | Passphrase-sealed move file from Settings → Backups, opened by first run's *I have a backup*; re-keyed on arrival, provider keys asked for again ([FIXED-1597](FIXED_ITEMS.md#fixed-1597--raiker-could-not-be-moved-to-another-machine)); live two-host journey passes | — |
 | RU-21 A project for Build has a folder | Done | Bare commands run in the project ([FIXED-1549](FIXED_ITEMS.md#fixed-1549--a-projects-command-with-no-folder-ran-at-the-workspace-root)); **Create project** makes `~/Raiker Projects/<name>` ([FIXED-1559](FIXED_ITEMS.md#fixed-1559--a-new-project-had-no-folder-outside-raikers-data)); RT-1125-11 | RU-J4 on a published build |
-| RU-22 Build runs declared checks | Done | The runtime proposes each declared check the model did not run ([FIXED-1558](FIXED_ITEMS.md#fixed-1558--build-left-declared-checks-to-the-model)); the card says what verifies ([FIXED-1554](FIXED_ITEMS.md#fixed-1554--not-verified-did-not-say-how-to-verify)) | RU-J4 ending *Verified* live |
+| RU-22 Build runs declared checks | **Done** | The runtime proposes each declared check the model did not run ([FIXED-1558](FIXED_ITEMS.md#fixed-1558--build-left-declared-checks-to-the-model)); the card says what verifies ([FIXED-1554](FIXED_ITEMS.md#fixed-1554--not-verified-did-not-say-how-to-verify)); RU-J4 ends *Verified* on both turns live on a local Qwen3.5 9B after a resumed turn kept its project and surface ([FIXED-1638](FIXED_ITEMS.md#fixed-1638--a-build-turn-lost-its-project-once-the-owner-accepted-a-change), [record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-30-ru-j4-and-ru-j5-on-local-qwen35-9b)) | — |
 
 **Also done on 2026-11-25, outside the RU list:** MCP servers the owner adds run
 as the owner, outside the command sandbox, as in Claude Code and Codex, so they
@@ -178,7 +178,8 @@ any command) so the outcome is *Verified* or says what failed, whatever command
 form the model chose.
 *Done when* RU-J4 ends *Verified*.
 *Progress 2026-11-25:* the outcome says what would verify it ([FIXED-1554](FIXED_ITEMS.md#fixed-1554--not-verified-did-not-say-how-to-verify)); Since FIXED-1558 Build runs the declared checks itself once the model has
-finished; the RU-J4 live run is open.
+finished. *Done 2026-11-30:* RU-J4 ends *Verified* on both turns on a local
+Qwen3.5 9B ([FIXED-1638](FIXED_ITEMS.md#fixed-1638--a-build-turn-lost-its-project-once-the-owner-accepted-a-change)).
 
 ### C. Permissions: strict, and easy to use
 
@@ -392,6 +393,18 @@ chat. Release qualification still requires a live run on the published build.
 
 ## Changelog
 
+- **2026-11-30 (RU-J4 and RU-J5 on a local model; GitHub; checksums)** — On
+  the owner's RTX 4080, RU-J4 on Qwen3.5 9B now ends *Verified* on both Build
+  turns and RU-J5 recalls Dr. Okafor and Thursday in a new chat. RU-J4 had never
+  finished because an accepted change lost the turn's project twice over: the
+  resumed leg dropped its project and surface, and the approval relay wrote
+  with a workspace-only authority (FIXED-1638). RU-22 is **Done**. GitHub now
+  has built-in read-only activities and reaches `api.github.com` once its
+  token is stored (FIXED-1633, FIXED-1634); the vision projectors left the
+  model picker (FIXED-1632); `SHA256SUMS.txt` is on the release page
+  (FIXED-1637). Open findings:
+  [TO_BE_FIXED](TO_BE_FIXED.md#ru-j4-and-ru-j5-on-qwen35--found-2026-11-30).
+
 - **2026-11-29 (RU-01 published; E2E-2, PL-3, SB-1 with the owner)** —
   [Raiker 0.9.0](https://github.com/sharRahul/Raiker/releases/tag/v0.9.0) is
   the first GitHub pre-release (beta channel; Windows self-signed, Linux GPG,
@@ -402,7 +415,7 @@ chat. Release qualification still requires a live run on the published build.
   401 and never retried (PL-3). The sandbox accounts' network and remote logon
   rights are denied and verified (SB-1); three code gaps keep the boundary
   refused. RU-J4 on the local model and the connection findings are in
-  [TO_BE_FIXED](TO_BE_FIXED.md#e2e-2-local-model-and-pl-3-github--found-2026-11-29).
+  [TO_BE_FIXED](TO_BE_FIXED.md#ru-j4-and-ru-j5-on-qwen35--found-2026-11-30) (closed 2026-11-30).
 
 - **2026-11-29 (RU-13 Done on Linux)** — **Keep Raiker running** now turns
   lingering on and hands a desktop-started host to systemd, which it did not

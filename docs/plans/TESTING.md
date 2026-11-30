@@ -204,7 +204,10 @@ above still exercises the upload screen and a live model.
 RU-J4 reads the declared check's result on each Build turn. Both the initial
 implementation and the rule change must show `python3 -m unittest -q` passed.
 RU-J5 reads both approved facts on the **Memories** tab before asking the
-follow-up question in a new chat. The
+follow-up question in a new chat, opened with Chat's own **New chat** (the
+Chat tab on its own reopens the last conversation). Both journeys pass on a
+local model served by Raiker's llama.cpp (`RAIKER_LIVE_TURN_MODEL=Qwen3.5`,
+[2026-11-30 record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-30-ru-j4-and-ru-j5-on-local-qwen35-9b)). The
 [memory correction regression](../../tests/test_correction_memory.py) also
 checks that a reviewed proposal can enter another chat's context only after
 approval.

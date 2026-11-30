@@ -1,41 +1,51 @@
-## E2E-2 local model and PL-3 GitHub — found 2026-11-29
+## RU-J4 and RU-J5 on Qwen3.5 — found 2026-11-30
 
-Found while running the regular-use journeys on Qwen3.5 9B (llama.cpp, CUDA,
-RTX 4080 SUPER) and connecting a GitHub token. Fixed in the same round:
-[FIXED-1628](FIXED_ITEMS.md#fixed-1628--choosing-a-served-local-model-for-a-turn-refused-the-turn),
-[FIXED-1629](FIXED_ITEMS.md#fixed-1629--a-downloaded-qwen35-9b-never-reached-the-model-library),
-[FIXED-1630](FIXED_ITEMS.md#fixed-1630--qwen35-refused-every-chat-turn-with-http-500),
-[FIXED-1631](FIXED_ITEMS.md#fixed-1631--a-served-gguf-was-called-local-gguf-everywhere-never-by-its-name).
+Found while finishing RU-J4 and RU-J5 on the local Qwen3.5 9B
+([record](../architecture/WEB_APP_LIVE_TEST.md#result--2026-11-30-ru-j4-and-ru-j5-on-local-qwen35-9b)).
+Fixed in the same round: FIXED-1632 to FIXED-1639.
 
-- **Build turn on Qwen3.5 9B never reaches an outcome (RU-J4).** The turn
-  produced no approval and no outcome within the journey's wait. Needs the
-  turn's event log to tell a slow model from a stalled tool loop.
-- **The Hugging Face picker offers vision projectors as models.** `mmproj-*.gguf`
-  rows read *GGUF · Ready to deploy* beside the real quantisations.
-- **The built-in GitHub connection has no activities.** It reads *Import its
-  manifest to add them*; an owner must write an OpenAPI file before GitHub can
-  be used.
-- **The connector egress allowlist has no screen.** `api.github.com` must be in
-  `RAIKER_CONNECTOR_EGRESS_ALLOWLIST`, so a connected, permitted GitHub still
-  reads *Blocked at "Usable now"* with nothing the owner can press.
-- **Read only hides the way to Permissions.** After choosing *Read only*, the
-  card still says *Turn it on in Permissions* but *Open GitHub in Permissions*
-  is gone.
-- **A revoked GitHub token is described as expired, and as absent.** After a
-  401 the card reads *The stored credential expired* and *No stored credential*,
-  while the vault still holds the revoked token. It should say GitHub refused
-  the credential and offer **Connect** (which it does).
-- **SB-1: the Windows account boundary keeps three code gaps.** With logon
-  rights denied (SB-1-LOGON-01), `--account-status` still lists
-  `persistent_account_profile`, `explicit_descendant_acl`,
-  `explicit_allow_below_denied_drive` and `loopback_port_approximation`, and the
-  probe refuses before measuring. Needed in `account_windows.rs` and
+- **The command palette's *New chat* continues the last conversation.** It
+  opens `#/new-chat`, which Chat reads as *show the conversation I last had*;
+  only Chat's own **New chat** button starts a fresh one. The palette entry
+  (and Home's composer, which uses the same address) should carry a fresh-chat
+  signal that `ChatView` honours.
+- **Containment notices outlive their Resume.** After **Resume** in Settings →
+  Security → Monitored capabilities, the *Local execution paused* and *Tool
+  paused … (outside_workspace)* notices stay on screen across pages.
+- **Sandbox changes lists `.raiker · protected path` as *Not applied*.** A
+  project under `~/Raiker Projects` shows a `.raiker` row the owner can do
+  nothing with beside the two real files.
+- **The answer claimed a memory was kept while its approval waited.** With
+  Memory store off, Qwen3.5 wrote *I'll remember both of these preferences*
+  beside a card saying nothing would be stored. The runtime should hold such a
+  claim to the action's real state, as it already does for file changes.
+- **A new Build chat is filed under its project only after its first leg.**
+  The turn carries the project from the start (Build sends `project_id`), but
+  `session_project_changed` lands after the first approval; harmless since
+  FIXED-1638, but the session list briefly shows it unfiled.
+- **SB-1: the Windows account boundary keeps three code gaps** (carried from
+  2026-11-29). With logon rights denied (SB-1-LOGON-01), `--account-status`
+  still lists `persistent_account_profile`, `explicit_descendant_acl`,
+  `explicit_allow_below_denied_drive` and `loopback_port_approximation`, and
+  the probe refuses before measuring. Needed in `account_windows.rs` and
   `wfp_windows.rs`: delete and recreate the account profile after each task;
   scan explicit allow ACEs under denied roots and drives and refuse or deny
   them; match the loopback filter on the sandbox accounts rather than ports.
   Each needs an adversarial test and one elevated run on the owner's PC.
-- **The release page has no `SHA256SUMS.txt`.** RU-01 asks for one; v0.9.0 keeps
-  its checksums only in the `release-channel` workflow artifact.
+
+The 2026-11-29 E2E-2 and PL-3 findings are closed: the RU-J4 Build turn
+([FIXED-1638](FIXED_ITEMS.md#fixed-1638--a-build-turn-lost-its-project-once-the-owner-accepted-a-change)),
+vision projectors in the picker
+([FIXED-1632](FIXED_ITEMS.md#fixed-1632--the-hugging-face-picker-offered-vision-projectors-as-models)),
+GitHub's activities and host
+([FIXED-1633](FIXED_ITEMS.md#fixed-1633--the-built-in-github-connection-had-no-activities),
+[FIXED-1634](FIXED_ITEMS.md#fixed-1634--a-connected-permitted-github-still-read-blocked-at-usable-now)),
+the Permissions link under Read only
+([FIXED-1635](FIXED_ITEMS.md#fixed-1635--read-only-hid-the-way-to-permissions)),
+the revoked-token wording
+([FIXED-1636](FIXED_ITEMS.md#fixed-1636--a-revoked-github-token-read-as-expired-and-as-absent))
+and the release checksums
+([FIXED-1637](FIXED_ITEMS.md#fixed-1637--the-release-page-had-no-sha256sumstxt)).
 
 ## Open RU qualification — review 2026-11-28
 

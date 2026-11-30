@@ -18,7 +18,9 @@ else to install first, and no terminal.
    | Linux ARM64 | `Raiker-<version>-linux-arm64.AppImage` | The same, on an ARM64 machine. |
 
    Each release carries exactly one download per platform, with
-   `SHA256SUMS.txt` beside them. The `.msi`, `.deb` and `.rpm` packages are
+   `SHA256SUMS.txt` beside them. To check a download, run
+   `sha256sum --check --ignore-missing SHA256SUMS.txt` on Linux or macOS, or
+   compare `Get-FileHash <file>` with its line on Windows. The `.msi`, `.deb` and `.rpm` packages are
    built and tested on every release run but are not attached to the release;
    to make one for a managed install, see
    [Releasing](releasing.md#building-installers-locally).

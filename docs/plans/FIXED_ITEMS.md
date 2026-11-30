@@ -1,5 +1,124 @@
 # Fixed items
 
+## FIXED-1639 — Build's outcome read *Ran in ..*
+
+**Severity: Low. Area: Build (RU-J4). Status: Fixed 2026-11-30.**
+A turn in a project's own folder records its folder as `.`, so the outcome card
+read *Ran in `.`.* — two dots that looked like a typo under *Verified*. It now
+reads *Ran in the project's folder.*; a named subfolder is still shown as code
+(`web/src/lib/components/BuildOutcome.svelte`). Evidence:
+`web/src/lib/components/BuildOutcome.test.ts` (*names the project's own folder
+in words, not as a dot*).
+
+## FIXED-1638 — A Build turn lost its project once the owner accepted a change
+
+**Severity: High. Area: Build / approvals (RU-J4). Status: Fixed 2026-11-30.**
+RU-J4 on Qwen3.5 9B never reached an outcome. The turn's event log showed why:
+after the owner accepted the first `write_file`, the resumed leg's
+`list_directory` and `write_file` both failed `outside_workspace`, two
+`shell` calls asked only to print the folder, and the model ended by asking the
+owner *Where should I create the pricing files?* — a question the journey never
+answers. A parked turn kept its options but not its prompt metadata, so the
+resumed envelope (`AgentGateway._restore_suspended_turn`) had no `project_id`
+and no `surface`: the project's folder was gone from the path authority, and
+the leg ran as Chat, so Build's declared checks could not run after any
+approval either. `_parked_options` (`raiker/runtime/orchestrator.py`) now
+keeps the turn's `project_id` and `surface` for both an approval and a pause,
+and the restored envelope carries them.
+
+The second run then showed the write the owner accepted never landing either:
+the approval relay executes it with no turn alive, and `authority_for_action`
+(`raiker/execution/task_tree.py`) gave it a workspace-only authority, so every
+accepted `write_file` and `apply_patch` in a project attached outside the
+workspace — every *Create project* folder under `~/Raiker Projects` — ended
+`write_failed:outside_workspace`. With no turn authority it now builds the
+session's project authority from the stored project and the folder grants of
+the owner the turn bound the session for; a session with no project still
+confines to the workspace. Evidence: `tests/test_turn_model_binding.py` (*a
+resumed Build turn keeps its project and surface*, *a parked turn saves its
+project and surface*), `tests/test_turn_path_authority.py` (*an accepted write
+lands in the session's attached project*, which fails without the change; *a
+session with no project still confines to the workspace*).
+
+## FIXED-1632 — The Hugging Face picker offered vision projectors as models
+
+**Severity: Medium. Area: Models (E2E-2). Status: Fixed 2026-11-30.**
+A repository such as `unsloth/Qwen3.5-9B-GGUF` ships `mmproj-*.gguf` beside its
+quantisations. Those files are multimodal projectors that llama.cpp loads
+*with* a model (`--mmproj`); alone they cannot answer, yet the picker listed
+them as *GGUF · Ready to deploy* and a library scan would index them as models.
+`is_vision_projector` (`raiker/models/gguf.py`) now keeps them out of both the
+Hugging Face variants (`raiker/models/huggingface.py`) and the library scan
+(`raiker/models/library.py`). Evidence:
+`tests/test_huggingface_models.py::test_vision_projectors_are_not_offered_as_models`,
+`tests/test_model_library.py::test_a_vision_projector_beside_a_model_is_not_indexed_as_one`.
+
+## FIXED-1633 — The built-in GitHub connection had no activities
+
+**Severity: Medium. Area: Connections / GitHub (PL-3). Status: Fixed 2026-11-30.**
+A connected, permitted GitHub read *No activities are registered yet. Import
+its manifest to add them*, so an owner had to write an OpenAPI file before
+Raiker could read anything. Raiker now ships read-only GitHub activities
+(`raiker/config/connector-manifest-github.json`: who the account is, its
+repositories, a repository, issues, pull requests and issue search), all `GET`.
+`connector_manifest()` (`raiker/runtime/connector_ecosystem.py`) reads the
+owner's imported manifest first, so an import still replaces the built-in one;
+Connections and the invoker read through it. Connections' empty-state line
+now says Raiker has no built-in activities for that service. Evidence:
+`tests/test_connector_ecosystem.py` (*GitHub offers built-in read-only
+activities without an import*, *an imported manifest replaces the built-in one*).
+
+## FIXED-1634 — A connected, permitted GitHub still read *Blocked at Usable now*
+
+**Severity: Medium. Area: Connections / egress (PL-3). Status: Fixed 2026-11-30.**
+A catalogue connection reached its host only when the host was in
+`RAIKER_CONNECTOR_EGRESS_ALLOWLIST`, an environment variable with no screen,
+so a connected GitHub with its permission on stayed blocked with nothing to
+press. As with signing in to Gmail, storing an account's credential on
+Connections is now the owner's consent to reach that connection's one fixed
+catalogue host (`api.github.com` for GitHub); the manifest's host must still
+equal it, and a connection with no stored credential is still refused unless
+its host is on the allowlist. The read model (`raiker/control/web_read_models.py`)
+applies the same rule, so *Usable now* tells the truth. Evidence:
+`tests/test_connector_ecosystem.py` (*a stored credential reaches its own host
+without an allowlist*, *without a credential the allowlist still decides*).
+
+## FIXED-1635 — Read only hid the way to Permissions
+
+**Severity: Low. Area: Connections (PL-3). Status: Fixed 2026-11-30.**
+A connection blocked by its permission said *Turn it on in Permissions*, but
+the link there was drawn only under the **Custom** preset, so after choosing
+**Read only** the instruction had no way to follow it. The detail now draws
+**Open <service> in Permissions**, opened at the connection's permission,
+beside any block only Permissions can lift (`connectionPermissionsHref` in
+`web/src/lib/connectionPresentation.ts`), whatever the preset. Evidence:
+`web/src/lib/views/ConnectionsView.test.ts` (*links to Permissions beside a
+block only Permissions can lift*).
+
+## FIXED-1636 — A revoked GitHub token read as expired and as absent
+
+**Severity: Low. Area: Connections (PL-3). Status: Fixed 2026-11-30.**
+After GitHub answered 401 for a token the owner revoked, the card said *The
+stored credential expired* and, on its *Account connected* step, *No stored
+credential*, while the vault still held the refused token. The block now reads
+*The service no longer accepts the stored credential: it was revoked or has
+expired. Connect the account again to continue*, and the step reads *The
+service refused the stored credential*. **Connect** is offered as before.
+Evidence: `web/src/lib/views/ConnectionsView.test.ts` (*says the service
+refused a revoked credential, not that none is stored*).
+
+## FIXED-1637 — The release page had no `SHA256SUMS.txt`
+
+**Severity: Low. Area: Release (RU-01). Status: Fixed 2026-11-30.**
+The selector wrote `assets/SHA256SUMS.txt`, but both release drafts attached
+only `assets/Raiker-*`, so the checksums existed only as text in the notes and
+in the `release-channel` workflow artifact. Both drafts in
+`.github/workflows/release.yml` now attach it, and the notes say how to check
+a download with it. The v0.9.0 page received the same file, built from its
+published sums after each line was matched against GitHub's own asset digest.
+Evidence: `tests/test_release_workflow.py` (the checksums are a release
+download for both drafts).
+
 ## FIXED-1628 — Choosing a served local model for a turn refused the turn
 
 **Severity: High. Area: Models (E2E-2). Status: Fixed 2026-11-29.**
@@ -3129,6 +3248,14 @@ file you can open. The two capture sets that remain — `screenshots/pages/` and
 |---|---|---|---|
 | [FIXED-1603](#fixed-1603--every-new-chat-said-it-was-not-moved-into-a-project-that-did-not-exist) | Medium | Chat / projects | Fixed 2026-11-28 |
 | [FIXED-1604](#fixed-1604--build-could-not-pause-a-running-turn) | Medium | Build (RU-14) | Fixed 2026-11-28 |
+| [FIXED-1639](#fixed-1639--builds-outcome-read-ran-in-) | Low | Build (RU-J4) | Fixed 2026-11-30 |
+| [FIXED-1638](#fixed-1638--a-build-turn-lost-its-project-once-the-owner-accepted-a-change) | High | Build / approvals (RU-J4) | Fixed 2026-11-30 |
+| [FIXED-1637](#fixed-1637--the-release-page-had-no-sha256sumstxt) | Low | Release (RU-01) | Fixed 2026-11-30 |
+| [FIXED-1636](#fixed-1636--a-revoked-github-token-read-as-expired-and-as-absent) | Low | Connections (PL-3) | Fixed 2026-11-30 |
+| [FIXED-1635](#fixed-1635--read-only-hid-the-way-to-permissions) | Low | Connections (PL-3) | Fixed 2026-11-30 |
+| [FIXED-1634](#fixed-1634--a-connected-permitted-github-still-read-blocked-at-usable-now) | Medium | Connections / egress (PL-3) | Fixed 2026-11-30 |
+| [FIXED-1633](#fixed-1633--the-built-in-github-connection-had-no-activities) | Medium | Connections / GitHub (PL-3) | Fixed 2026-11-30 |
+| [FIXED-1632](#fixed-1632--the-hugging-face-picker-offered-vision-projectors-as-models) | Medium | Models (E2E-2) | Fixed 2026-11-30 |
 | [FIXED-1631](#fixed-1631--a-served-gguf-was-called-local-gguf-everywhere-never-by-its-name) | Medium | Quiet UI (E2E-2) | Fixed 2026-11-29 |
 | [FIXED-1630](#fixed-1630--qwen35-refused-every-chat-turn-with-http-500) | High | Models (E2E-2) | Fixed 2026-11-29 |
 | [FIXED-1629](#fixed-1629--a-downloaded-qwen35-9b-never-reached-the-model-library) | High | Models (E2E-2) | Fixed 2026-11-29 |

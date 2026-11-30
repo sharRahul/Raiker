@@ -53,6 +53,10 @@ def test_release_workflow_is_manual_and_publishes_only_a_signed_draft() -> None:
         assert "select_release_assets.py" in _step(job, "Choose one installer per platform")["run"]
     assert "assets/Raiker-*" in _step(publish, "Create the draft")["run"]
     assert "assets/Raiker-*" in _step(beta, "Create the beta draft")["run"]
+    # RU-01 — the checksums are a download on the release page, not only text
+    # in its notes or a workflow artifact.
+    assert "assets/SHA256SUMS.txt" in _step(publish, "Create the draft")["run"]
+    assert "assets/SHA256SUMS.txt" in _step(beta, "Create the beta draft")["run"]
 
 
 def test_release_workflow_covers_supported_cross_platform_runners() -> None:

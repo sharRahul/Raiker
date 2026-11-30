@@ -414,9 +414,11 @@ jobs:
               gpg --import raiker-linux-signing-key.asc
               gpg --verify <file>.AppImage.asc <file>.AppImage
 
-          The signed update index, per-installer manifests, SBOM, provenance and
-          checksums are in this run's `release-channel` workflow artifact, for
-          hosting at the update channel URL.
+          `SHA256SUMS.txt` lists every download's SHA-256. Check one with
+          `sha256sum --check --ignore-missing SHA256SUMS.txt` on Linux and macOS,
+          or `Get-FileHash <file>` on Windows. The signed update index,
+          per-installer manifests, SBOM and provenance are in this run's
+          `release-channel` workflow artifact, for hosting at the update channel URL.
           NOTES
           if [ "$SIGNING" = "require-except-macos" ]; then
             cat >> notes.md <<'NOTES'
@@ -446,7 +448,7 @@ jobs:
             cat assets/SHA256SUMS.txt
             echo '```'
           } >> notes.md
-          gh release create "v${{ inputs.version }}" assets/Raiker-* assets/raiker-linux-signing-key.asc assets/release-public-key.txt assets/RELEASE_EVIDENCE.md \
+          gh release create "v${{ inputs.version }}" assets/Raiker-* assets/SHA256SUMS.txt assets/raiker-linux-signing-key.asc assets/release-public-key.txt assets/RELEASE_EVIDENCE.md \
             --draft --title "Raiker ${{ inputs.version }}" --notes-file notes.md
 
   # Beta distribution can be a deliberate, unsigned download while platform
@@ -548,5 +550,5 @@ jobs:
             cat assets/SHA256SUMS.txt
             echo '```'
           } >> notes.md
-          gh release create "v${{ inputs.version }}" assets/Raiker-* \
+          gh release create "v${{ inputs.version }}" assets/Raiker-* assets/SHA256SUMS.txt \
             --draft --title "Raiker ${{ inputs.version }} (beta)" --notes-file notes.md
